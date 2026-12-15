@@ -348,7 +348,11 @@ static int sync_packages(IRun *run, const Lockfile *pins, char *err,
     }
     pcat3(pkg_parent, sizeof pkg_parent, run->root, ".pooria", "packages");
     pcat2(pkg_parent, sizeof pkg_parent, pkg_parent, e->name);
-    fs_mkdir_p(pkg_parent);
+    if (fs_mkdir_p(pkg_parent) != 0) {
+      snprintf(err, errsz, "cannot create %s: %s", pkg_parent, strerror(errno));
+      resolve_result_free(&res);
+      return -1;
+    }
     snprintf(tmp, sizeof tmp, "%s/.extract-%ld", pkg_parent, (long)getpid());
     fs_rm_rf(tmp);
     size_t alen = 0;
@@ -610,7 +614,10 @@ int pkg_init(const char *dir, char *err, size_t errsz) {
 
   char srcdir[PATH_MAX], mainp[PATH_MAX];
   pcat2(srcdir, sizeof srcdir, tpath, "src");
-  fs_mkdir_p(srcdir);
+  if (fs_mkdir_p(srcdir) != 0) {
+    snprintf(err, errsz, "cannot create %s", srcdir);
+    return -1;
+  }
   pcat2(mainp, sizeof mainp, srcdir, "main.pooria");
   if (!fs_exists(mainp)) {
     const char *hello =

@@ -133,6 +133,12 @@ directory is walked up to the nearest `pooria.json`, the lockfile picks
 the installed version, and `<pkg>/<main>` is loaded. Modules from
 packages are referenced as `name.member`, e.g. `hello.greet(…)`.
 
+Because manifest names may contain `-` (`hello-lib`) while a `use` name
+must be an identifier, an import identifier containing `_` also resolves
+to the hyphenated package: `use hello_lib.` loads the package
+`hello-lib` (an exact name match always wins; `hello.lib` style names
+should use `_` for `-`).
+
 * not installed → compile error `unknown module 'hello' … run
   'por install hello'`;
 * `use "./relative.pooria"` inside a package resolves relative to the

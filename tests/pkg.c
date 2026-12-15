@@ -1050,6 +1050,40 @@ static void test_module_bridge(void) {
   free(key);
   free(sname);
 
+  /* hyphenated package names: manifest allows '-', but `use` takes an
+   * identifier, so an identifier with '_' maps to the hyphenated package.
+   * `use hello_lib.` -> package "hello-lib" (exact match still wins). */
+  write_file_at(root, ".pooria/packages/hello-lib/1.0.0/pooria.json",
+                "{\"name\": \"hello-lib\", \"version\": \"1.0.0\","
+                " \"main\": \"src/main.pooria\"}");
+  write_file_at(root, ".pooria/packages/hello-lib/1.0.0/src/main.pooria",
+                "function greet() as Text\n  return \"hyphen\".\nend\n");
+  key = sname = NULL;
+  src = pkg_module_source("hello_lib", root, &key, &sname);
+  CHECK(src != NULL, "underscore import of hyphenated package failed");
+  if (src) {
+    CHECK(strstr(src, "function greet") != NULL, "hyphenated source content");
+    CHECK(key && strcmp(key, "pkg:hello-lib@1.0.0") == 0, "hyphen key: %s",
+          key ? key : "-");
+  }
+  free(src);
+  free(key);
+  free(sname);
+  /* exact name still resolves directly */
+  key = sname = NULL;
+  src = pkg_module_source("hello-lib", root, &key, &sname);
+  CHECK(src != NULL, "exact hyphenated package name failed");
+  free(src);
+  free(key);
+  free(sname);
+  /* a name with '_' that matches no package after mapping is still NULL */
+  key = sname = NULL;
+  src = pkg_module_source("no_such_pkg", root, &key, &sname);
+  CHECK(src == NULL, "mapped ghost package resolved");
+  free(src);
+  free(key);
+  free(sname);
+
   fs_rm_rf(root);
   free(root);
 }

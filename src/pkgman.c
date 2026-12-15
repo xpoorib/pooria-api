@@ -1051,11 +1051,10 @@ int pkg_info(const char *name, const char *registry_flag, char *err,
 
 /* ------------------------------------------------------------ module bridge */
 
-char *pkg_module_source(const char *name, const char *from_dir,
-                        char **out_key, char **out_src_name) {
-  char *root = NULL;
-  if (fs_find_root(from_dir ? from_dir : ".", "pooria.json", &root) != 0)
-    return NULL;
+/* Resolve one installed package (exact manifest name) to its module text.
+ * `root` is the project root owned by the caller. */
+static char *pkg_module_source_exact(const char *name, const char *root,
+                                     char **out_key, char **out_src_name) {
   char *lpath = fs_join(root, "pooria.lock");
   Lockfile lk;
   lockfile_init(&lk);
@@ -1075,7 +1074,6 @@ char *pkg_module_source(const char *name, const char *from_dir,
     pcat3(ndir, sizeof ndir, root, ".pooria/packages", name);
     NameList vers;
     if (nl_list(ndir, &vers) != 0) {
-      free(root);
       return NULL;
     }
     SemVer best;
@@ -1091,7 +1089,6 @@ char *pkg_module_source(const char *name, const char *from_dir,
     }
     nl_free(&vers);
     if (!have_best) {
-      free(root);
       return NULL;
     }
   }
@@ -1104,7 +1101,6 @@ char *pkg_module_source(const char *name, const char *from_dir,
   char merr[256];
   if (manifest_load(mpath, &im, merr, sizeof merr) != 0) {
     free(mpath);
-    free(root);
     return NULL;
   }
   free(mpath);
@@ -1115,13 +1111,35 @@ char *pkg_module_source(const char *name, const char *from_dir,
   char *src = fs_read_file(text_path, &tlen);
   if (!src) {
     free(text_path);
-    free(root);
     return NULL;
   }
   char key[300];
   snprintf(key, sizeof key, "pkg:%s@%s", name, version);
   *out_key = por_strdup(key);
   *out_src_name = text_path; /* transferred */
+  return src;
+}
+
+/* Public entry point used by the compiler for `use Name.`.
+ *
+ * Manifest package names may contain '-' (e.g. "hello-lib"), but a POORIA
+ * module name in `use` must be an identifier, which cannot contain '-'.
+ * To make every installable package importable, an identifier containing
+ * '_' is also tried with each '_' mapped to '-': `use hello_lib.` finds
+ * the package "hello-lib". An exact name match always wins. */
+char *pkg_module_source(const char *name, const char *from_dir,
+                        char **out_key, char **out_src_name) {
+  char *root = NULL;
+  if (fs_find_root(from_dir ? from_dir : ".", "pooria.json", &root) != 0)
+    return NULL;
+  char *src = pkg_module_source_exact(name, root, out_key, out_src_name);
+  if (!src && strchr(name, '_')) {
+    char *alt = por_strdup(name);
+    for (char *q = alt; *q; q++)
+      if (*q == '_') *q = '-';
+    src = pkg_module_source_exact(alt, root, out_key, out_src_name);
+    free(alt);
+  }
   free(root);
   return src;
 }

@@ -342,7 +342,9 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
       } else {
         diags_add(&cs->errs, NULL, line, col,
                   "unknown module '%s' (files must be quoted: use \"file\"; "
-                  "or install the package with 'por install %s')", name, name);
+                  "or install the package with 'por install %s'; a package "
+                  "name with '-' is imported via '_', e.g. use hello_lib.)",
+                  name, name);
         return NULL;
       }
     }

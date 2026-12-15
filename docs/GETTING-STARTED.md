@@ -149,16 +149,44 @@ machine-readable results.
 
 ## 8. Dependencies
 
+Packages come from a registry (a URL or a local directory). The default
+registry is a GitHub-hosted index; to try the package manager offline,
+build a local registry directory (the package tests in `tests/package.sh`
+do exactly this):
+
 ```sh
-./por add hello@^1.0.0    # adds the dependency, updates pooria.lock
-./por install             # sync everything in the lock (SHA-256 verified)
-./por verify              # re-hash every installed file
-./por remove hello
+./por init hello-lib && cd hello-lib    # edit pooria.json: name "hello-lib",
+                                        # version "1.0.0", repository URL
+./por publish                           # -> dist/hello-lib-1.0.0.ppkg (+ .sha256)
+cd ..
+
+REG=../registry                         # <registry>/index.json
+mkdir -p "$REG/packages/hello-lib"      # <registry>/packages/<name>/package.json
+SHA=$(cut -d' ' -f1 hello-lib/dist/hello-lib-1.0.0.ppkg.sha256)
+# write $REG/releases/hello-lib/hello-lib-1.0.0.ppkg (copy),
+# $REG/index.json, $REG/packages/hello-lib/package.json and
+# $REG/packages/hello-lib/versions.json as in tests/package.sh
+
+./por init my-app && cd my-app
+./por add hello-lib --registry ../registry   # install + pooria.json + lockfile
+./por verify                                 # re-hash every installed file
+./por list
 ```
 
-Installing never runs package scripts. Downloads are verified against the
-SHA-256 in registry metadata and locked; see `docs/package-manager.md` and
-`docs/package-security.md`.
+A manifest name may contain `-`; the import uses `_` for `-`
+(`use hello_lib.` loads the package `hello-lib`), and members are reached
+with `name.member`:
+
+```pooria
+use hello_lib.
+print(hello_lib.greet()).
+```
+
+Installing never runs package scripts. Artifacts are verified against the
+SHA-256 in registry metadata and recorded in `pooria.lock`; `--offline`
+(and `POORIA_OFFLINE=1`) uses only cached artifacts. See
+`docs/package-manager.md` and `docs/package-security.md`. If the registry
+is unreachable, `por add` reports the network error and changes nothing.
 
 ## 9. Formatting and diagnostics
 

@@ -82,6 +82,8 @@ void diags_free(DiagList *d) {
   diags_init(d);
 }
 void diags_add(DiagList *d, const char *file, int line, int col, const char *fmt, ...) {
+  /* ternary inline (not `if (!fmt) fmt = "";`) keeps gcc's
+   * -Wformat-truncation null-format-string analysis quiet under UBSan */
   if (d->len == d->cap) {
     d->cap = d->cap ? d->cap * 2 : 8;
     d->items = por_realloc(d->items, (size_t)d->cap * sizeof(Diag));
@@ -90,10 +92,10 @@ void diags_add(DiagList *d, const char *file, int line, int col, const char *fmt
   va_start(ap, fmt);
   va_list ap2;
   va_copy(ap2, ap);
-  int n = vsnprintf(NULL, 0, fmt, ap);
+  int n = vsnprintf(NULL, 0, fmt ? fmt : "", ap);
   va_end(ap);
   char *msg = por_alloc((size_t)n + 1);
-  vsnprintf(msg, (size_t)n + 1, fmt, ap2);
+  vsnprintf(msg, (size_t)n + 1, fmt ? fmt : "", ap2);
   va_end(ap2);
   d->items[d->len].file = file;
   d->items[d->len].line = line;

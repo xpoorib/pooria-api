@@ -75,6 +75,7 @@ static void sema_block(Sema *s, Node *blk);
 void sema_function(Sema *s, Node *n);
 
 static void serr(Sema *s, Node *n, const char *fmt, ...) {
+  if (!fmt) fmt = "";
   va_list ap;
   va_start(ap, fmt);
   va_list ap2;

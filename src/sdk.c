@@ -56,7 +56,7 @@ static void sdk_walk(const char *dir, const char *s1, const char *s2, Vec *out) 
     if (e->d_name[0] == '.') continue;
     char *path = fs_join(dir, e->d_name);
     if (!path) continue;
-    if (fs_is_dir(path)) {
+    if (fs_is_dir_nofollow(path)) {
       sdk_walk(path, s1, s2, out);
       free(path);
     } else if ((s1 && has_suffix(path, s1)) || (s2 && has_suffix(path, s2))) {

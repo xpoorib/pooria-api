@@ -1,6 +1,6 @@
 /**
  * Prelude signatures and documentation, taken verbatim from spec/POORIA.md
- * §7.1 (every module implicitly has these seven bindings).
+ * §7.1 (every module implicitly has these eight bindings).
  */
 
 export interface PreludeEntry {
@@ -24,6 +24,8 @@ export const PRELUDE_ENTRIES: PreludeEntry[] = [
     doc: 'Parse Text as Int; raises an Error on bad input.' },
   { name: 'to_num', signature: 'to_num(v as Text) as Num',
     doc: 'Parse Text as Num; raises an Error on bad input.' },
+  { name: 'assert', signature: 'assert(cond as Bool, msg as Text) as Void',
+    doc: 'No-op when cond is true; otherwise raises an "assertion" error.' },
 ];
 
 export function preludeEntry(name: string): PreludeEntry | undefined {

@@ -19,7 +19,7 @@ snippets and project commands.
 | Lexer diagnostics | When no compiler is configured, invalid tokens (e.g. `=`) are still reported |
 | Completion | Context-aware: after `use `, after `Module.`, after `as `, keywords/prelude/built-ins and visible symbols — backed by the shared analyzer, never invented |
 | Navigation | Go to definition (workspace files + bundled stdlib sources), references, rename (user symbols only), document & workspace symbols, document highlights |
-| Hover / signature help | Signatures and doc comments for your functions, the prelude and all 6 stdlib modules |
+| Hover / signature help | Signatures and doc comments for your functions, the prelude and all 15 stdlib modules |
 | Code actions | "Add `use …` and qualify" quick fixes for undefined stdlib/workspace names; unknown-module spelling suggestions |
 | Formatting | Deterministic, lexer-driven formatter — never touches string contents or comments, preserves the token stream (semantics cannot change) |
 | Snippets | 23 snippets, every one validated by `por check` |

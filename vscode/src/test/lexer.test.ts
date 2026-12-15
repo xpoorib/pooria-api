@@ -70,7 +70,7 @@ describe('lexer', () => {
   it('knows built-in types and the prelude', () => {
     assert.strictEqual(BUILTIN_TYPES.size, 9);
     assert.deepStrictEqual([...PRELUDE].sort(),
-      ['input', 'len', 'print', 'to_int', 'to_num', 'to_text', 'type_of']);
+      ['assert', 'input', 'len', 'print', 'to_int', 'to_num', 'to_text', 'type_of']);
   });
 
   it('reports positions 0-based', () => {

@@ -1,7 +1,8 @@
 /* POORIA fuzz targets.
  *
- * One entry point, seven targets: lexer, parser, sema, pbc (bytecode
- * verifier/deserializer), json, zip, manifest.  See fuzz/README.md for
+ * One entry point, eight targets: lexer, parser, sema, pbc (bytecode
+ * verifier/deserializer), json, zip, zipextract (sandboxed extraction to
+ * disk), manifest.  See fuzz/README.md for
  * how to build, run, and reproduce findings.  No coverage is claimed:
  * these are bounded smoke/differential harnesses, not coverage-guided
  * proof.

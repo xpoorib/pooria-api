@@ -11,6 +11,7 @@ documents are scoped as follows:
 | `docs/REPAIR-2026-12-15.md` | current repair/hardening register (this pass: GC-rooting fix, hostile-archive tests, sandboxed zip fuzz target, docs/SECURITY/licensing) |
 | `SECURITY.md` (root) | vulnerability reporting policy (private GitHub advisory channel) |
 | `docs/GETTING-STARTED.md` | tested install → first program → project → tests → packages walkthrough |
+| `docs/SELF-HOSTING-ASSESSMENT.md` | evidence-based Stage 2 readiness (NOT STARTED; blockers + staged exits) |
 | `LICENSING.md` (root) | fact record: repository has no project license yet; third-party licenses listed |
 | `docs/GITHUB_LINGUIST_SUPPORT.md` | Linguist upstream status + blocker |
 | `docs/ENGINEERING_AUDIT.md`, `docs/ENGINEERING_ROADMAP.md` | **HISTORICAL** — Phase 0–2 records, kept for provenance; their test counts are dated snapshots, not current |
@@ -85,14 +86,15 @@ under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
 | fuzzing | **tested (smoke)** | 8 targets, corpus, repro docs — *smoke/differential, no coverage claims*; `zip_extract`-to-disk is fuzzed inside a disposable sandbox (`zipextract` target), with the deterministic hostile-archive battery in `tests/pkg.c` as the property gate |
 | CI: Ubuntu gcc, ASan, Windows MSYS2, VS Code, **Clang, libFuzzer, macOS** | **tested** | `.github/workflows/ci.yml` (7 jobs); MSVC unsupported (documented); macOS claims only if job green |
 | GitHub Linguist | **blocked (upstream policy)** | ≥2000 files/yr usage rule; actual POORIA files ≈ 0 — `GITHUB_LINGUIST_SUPPORT.md` |
-| self-hosting | **not started** | assessment-only phase pending |
-| release engineering | **partial** | `release.yml` exists; CHANGELOG/install/versioning docs missing |
+| self-hosting | **not started (assessment done)** | `docs/SELF-HOSTING-ASSESSMENT.md` |
+| release engineering | **partial** | `release.yml` exists; CHANGELOG, install (`GETTING-STARTED.md`), versioning docs present; no tagged release published (needs owner authorization) |
 
 ## Known limitations (honest list)
 
-- `zip_extract` end-to-end extraction is not fuzzed (filesystem writes
-  during runs) — read-only parsing and `zip_path_safe` are fuzzed;
-  extraction is covered by package tests. Explicitly incomplete.
+- `zip_extract`-to-disk is fuzzed in a disposable sandbox (`zipextract`
+  target) — that catches crashes/hangs, not path escapes. The escape
+  property is gated by the hostile-archive regression battery in
+  `tests/pkg.c` (`test_zip_hostile`). Explicitly incomplete as a proof.
 - `por lsp` and `por dbg` remain stubs (exit 2). `por lint`, `por doc(s)`,
   `por clean`, `por dev`, `por serve`, `por doctor`, `por db` are
   implemented and tested.
@@ -103,8 +105,9 @@ under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
   on one thread. See docs/FRAMEWORK.md, docs/STDLIB.md,
   docs/ECOSYSTEM-SECURITY.md.
 - No coverage measurement exists; none is claimed.
-- Pre-existing GCC -O1 false-positive warnings on nonnull-by-convention
-  error helpers (zero warnings at the -O2 used by CI).
+- GCC `-Wformat-truncation` false positive on the null-format-string
+  guards was cleared (ternary form); the `-O1` ASan/UBSan build is now
+  warning-free as well as the `-O2` default build.
 - macOS: claims allowed only while the macOS CI job is green.
 
 ## Reproducing everything

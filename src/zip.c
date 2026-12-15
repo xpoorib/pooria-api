@@ -104,7 +104,8 @@ static int zindex_build(const uint8_t *data, size_t len, ZIndex *ix,
                                entries, ZIP_MAX_ENTRIES);
     return -1;
   }
-  if ((size_t)cd_off + cd_size > eocd) {
+  /* overflow-safe on 32-bit size_t: cd_off + cd_size must fit in [0, eocd] */
+  if (cd_off > eocd || (size_t)cd_size > eocd - (size_t)cd_off) {
     zerr(err, errsz, "corrupt central directory bounds");
     return -1;
   }
@@ -267,6 +268,18 @@ int zip_has_entry(const uint8_t *data, size_t len, const char *name) {
   return hit;
 }
 
+/* ASCII case-insensitive equality for entry names (ZIP names are ASCII
+ * in practice; non-ASCII bytes compare exactly). */
+static int asiname_eq(const char *a, const char *b) {
+  for (;; a++, b++) {
+    unsigned char ca = (unsigned char)*a, cb = (unsigned char)*b;
+    if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca - 'A' + 'a');
+    if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb - 'A' + 'a');
+    if (ca != cb) return 0;
+    if (!ca) return 1;
+  }
+}
+
 int zip_extract(const uint8_t *data, size_t len, const char *dest_dir,
                 char *err, size_t errsz) {
   ZIndex ix;
@@ -279,6 +292,8 @@ int zip_extract(const uint8_t *data, size_t len, const char *dest_dir,
   uint64_t total = 0;
   char **seen = por_calloc(ix.n ? (size_t)ix.n : 1, sizeof(char *));
   int nseen = 0;
+  char **written = por_calloc(ix.n ? (size_t)ix.n : 1, sizeof(char *));
+  int nwritten = 0;
   int rc = -1;
 
   for (int i = 0; i < ix.n; i++) {
@@ -289,12 +304,19 @@ int zip_extract(const uint8_t *data, size_t len, const char *dest_dir,
     memcpy(name, e->name, e->namelen);
     name[e->namelen] = 0;
 
-    /* duplicates could shadow earlier files */
-    for (int k = 0; k < nseen; k++)
+    /* duplicates could shadow earlier files; compare case-insensitively
+     * too, because on Windows/macOS 'A.txt' and 'a.txt' are one file */
+    for (int k = 0; k < nseen; k++) {
       if (strcmp(seen[k], name) == 0) {
         if (err && errsz) snprintf(err, errsz, "duplicate entry '%s'", name);
         goto done;
       }
+      if (asiname_eq(seen[k], name)) {
+        if (err && errsz)
+          snprintf(err, errsz, "duplicate entry '%s' (differs only by case)", name);
+        goto done;
+      }
+    }
     seen[nseen] = por_strdup(name);
     nseen++;
 
@@ -304,7 +326,17 @@ int zip_extract(const uint8_t *data, size_t len, const char *dest_dir,
       goto done;
     }
 
-    int is_dir = (e->namelen > 0 && e->name[e->namelen - 1] == '/');
+    /* directory entries: trailing '/' (INFO-ZIP convention) or the DOS
+     * directory attribute (0x10) on a DOS-created entry. A directory
+     * entry with content is rejected: no legitimate packer emits one,
+     * and writing it as a file would be wrong. */
+    int is_dir = (e->namelen > 0 && e->name[e->namelen - 1] == '/') ||
+                 ((e->ver_made >> 8) == 0 && (e->ext_attr & 0x10u) != 0);
+    if (is_dir && e->usize != 0) {
+      if (err && errsz)
+        snprintf(err, errsz, "directory entry '%s' carries data", name);
+      goto done;
+    }
     char *full = fs_join(dest_dir, name);
     if (is_dir) {
       if (fs_mkdir_p(full) != 0) {
@@ -341,10 +373,19 @@ int zip_extract(const uint8_t *data, size_t len, const char *dest_dir,
       goto done;
     }
     free(buf);
-    free(full);
+    written[nwritten++] = full; /* ownership moved here */
   }
   rc = 0;
 done:
+  if (rc != 0) {
+    /* roll back every file this call created (reverse order) so a failed
+     * extraction does not leave a partial package tree behind; empty
+     * directories created along the way are left (callers extract into a
+     * fresh temp dir and remove it wholesale on failure) */
+    for (int k = nwritten - 1; k >= 0; k--) fs_remove_file(written[k]);
+  }
+  for (int k = 0; k < nwritten; k++) free(written[k]);
+  free(written);
   for (int k = 0; k < nseen; k++) free(seen[k]);
   free(seen);
   free(ix.items);

@@ -63,7 +63,8 @@ static char *mktmp(const char *tag) {
     for (char *q = root; *q; q++) if (*q == '\\') *q = '/';
     int usable = 1;
     for (int t = 0; t < 1000; t++) {
-      snprintf(tmpl, sizeof tmpl, "%s/por-%s-%u", root, tag, seq++);
+      int tn = snprintf(tmpl, sizeof tmpl, "%s/por-%s-%u", root, tag, seq++);
+      if (tn < 0 || (size_t)tn >= sizeof tmpl) { usable = 0; break; } /* path too long */
       if (mkdir(tmpl, 0700) == 0) return por_strdup(tmpl);
       if (errno != EEXIST) { usable = 0; break; }
     }
@@ -373,6 +374,324 @@ static void test_zip(void) {
     free(got);
     free(data);
   }
+  fs_rm_rf(dir);
+  free(dir);
+}
+
+/* ---- hostile zip archives (Phase 4 hardening tests) ---------------------- */
+
+/* Hand-craft a stored-only ZIP with one entry whose name may be hostile.
+ * Returns a malloc'd buffer; *out_len set. The name is a raw byte string
+ * (may include "../", absolute paths, NUL etc. via explicit length). */
+static uint8_t *craft_zip1(const char *name, size_t nlen, const char *content,
+                           size_t clen, size_t *out_len) {
+  uint32_t crc = por_crc32((const uint8_t *)content, clen);
+  size_t total = 30 + nlen + clen + 46 + nlen + 22;
+  uint8_t *b = por_calloc(1, total);
+  size_t p = 0;
+#define W32(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); \
+                    b[p++] = (uint8_t)((v) >> 16); b[p++] = (uint8_t)((v) >> 24); } while (0)
+#define W16(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); } while (0)
+  /* local header */
+  W32(0x04034b50u); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+  W32(crc); W32((uint32_t)clen); W32((uint32_t)clen);
+  W16((uint16_t)nlen); W16(0);
+  memcpy(b + p, name, nlen); p += nlen;
+  memcpy(b + p, content, clen); p += clen;
+  uint32_t cd_off = (uint32_t)p;
+  /* central directory */
+  W32(0x02014b50u); W16(20); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+  W32(crc); W32((uint32_t)clen); W32((uint32_t)clen);
+  W16((uint16_t)nlen); W16(0); W16(0); W16(0); W16(0); W32(0); W32(0);
+  memcpy(b + p, name, nlen); p += nlen;
+  uint32_t cd_size = (uint32_t)p - cd_off;
+  /* EOCD */
+  W32(0x06054b50u); W16(0); W16(0); W16(1); W16(1);
+  W32(cd_size); W32(cd_off); W16(0);
+#undef W32
+#undef W16
+  *out_len = p;
+  return b;
+}
+
+/* Hostile archive must be rejected AND must not create anything outside
+ * the destination directory. */
+static void expect_reject_extract(const char *label, const char *name,
+                                  size_t nlen, const char *dest,
+                                  const char *must_not_exist) {
+  size_t len = 0;
+  uint8_t *arc = craft_zip1(name, nlen, "evil", 4, &len);
+  char err[256] = "";
+  int rc = zip_extract(arc, len, dest, err, sizeof err);
+  CHECK(rc != 0, "hostile archive accepted (%s)", label);
+  CHECK(err[0] != 0, "hostile archive produced no error (%s)", label);
+  if (must_not_exist)
+    CHECK(!fs_exists(must_not_exist), "hostile extraction created %s (%s)",
+          must_not_exist, label);
+  free(arc);
+}
+
+static void test_zip_hostile(void) {
+  char *dir = mktmp("zhostile");
+  char dest[600], outside[700];
+  snprintf(dest, sizeof dest, "%s/dest", dir);
+  fs_mkdir_p(dest);
+
+  /* zip-slip: ../escape.txt must not land in dir/escape.txt */
+  snprintf(outside, sizeof outside, "%s/escape.txt", dir);
+  expect_reject_extract("zip-slip", "../escape.txt", 13, dest, outside);
+  expect_reject_extract("zip-slip deep", "a/../../escape.txt", 17, dest, outside);
+
+  /* absolute path */
+  snprintf(outside, sizeof outside, "%s/abs.txt", dir);
+  expect_reject_extract("absolute", "/tmp/pooria-abs.txt", 19, dest,
+                        "/tmp/pooria-abs.txt");
+  expect_reject_extract("drive letter", "C:/evil.txt", 11, dest, NULL);
+
+  /* backslash traversal (Windows-style) and NUL in name */
+  expect_reject_extract("backslash", "..\\escape.txt", 13, dest, outside);
+  {
+    /* real name "ok\0x.txt" (9 bytes): the NUL check must reject it */
+    const char nulname[9] = {'o', 'k', 0, 'x', '.', 't', 'x', 't'};
+    size_t len = 0;
+    uint8_t *arc = craft_zip1(nulname, sizeof nulname, "evil", 4, &len);
+    char err[256] = "";
+    int rc = zip_extract(arc, len, dest, err, sizeof err);
+    CHECK(rc != 0, "embedded-NUL archive accepted");
+    CHECK(strstr(err, "NUL") != NULL, "embedded-NUL message: %s", err);
+    free(arc);
+  }
+
+  /* EOCD cd_off/cd_size overflow: cd_off = 0xFFFFFFF0, cd_size = 0x20 must
+   * be rejected as out-of-bounds (not wrap to a small in-bounds value) */
+  {
+    size_t len = 0;
+    uint8_t *arc = craft_zip1("good.txt", 8, "ok", 2, &len);
+    /* EOCD is the last 22 bytes: +12 = cd_size, +16 = cd_off (32-bit) */
+    size_t eo = len - 22;
+    arc[eo + 12] = 0x20; arc[eo + 13] = 0; arc[eo + 14] = 0; arc[eo + 15] = 0;
+    arc[eo + 16] = 0xF0; arc[eo + 17] = 0xFF; arc[eo + 18] = 0xFF; arc[eo + 19] = 0xFF;
+    char err[256] = "";
+    CHECK(zip_extract(arc, len, dest, err, sizeof err) != 0,
+          "cd_off/cd_size overflow accepted");
+    CHECK(strstr(err, "central directory") != NULL, "overflow message: %s", err);
+    free(arc);
+  }
+
+  /* DOS directory attribute without trailing slash: a 0x10-attr zero-size
+   * entry becomes a directory, not a file; one carrying data is rejected */
+  {
+    size_t len = 0;
+    uint8_t *arc = craft_zip1("dosdir", 6, "", 0, &len);
+    size_t cd = 0;
+    for (size_t i = 0; i + 4 <= len; i++)
+      if (arc[i] == 0x50 && arc[i + 1] == 0x4b && arc[i + 2] == 1 && arc[i + 3] == 2) { cd = i; break; }
+    /* ver_made = 0 (DOS creator) already; ext_attr at +38 = 0x10 */
+    arc[cd + 38] = 0x10;
+    char err[256] = "";
+    char dpath[700];
+    snprintf(dpath, sizeof dpath, "%s/dosdir", dest);
+    CHECK(zip_extract(arc, len, dest, err, sizeof err) == 0,
+          "DOS dir entry rejected: %s", err);
+    CHECK(fs_is_dir(dpath), "DOS dir attribute did not create a directory");
+    free(arc);
+    fs_rm_rf(dpath);
+  }
+  {
+    size_t len = 0;
+    uint8_t *arc = craft_zip1("dosdata", 7, "abc", 3, &len);
+    size_t cd = 0;
+    for (size_t i = 0; i + 4 <= len; i++)
+      if (arc[i] == 0x50 && arc[i + 1] == 0x4b && arc[i + 2] == 1 && arc[i + 3] == 2) { cd = i; break; }
+    arc[cd + 38] = 0x10;
+    char err[256] = "";
+    CHECK(zip_extract(arc, len, dest, err, sizeof err) != 0,
+          "directory entry carrying data accepted");
+    CHECK(strstr(err, "directory entry") != NULL, "dir-data message: %s", err);
+    free(arc);
+  }
+
+  /* case-insensitive duplicate names (A.txt / a.txt) rejected */
+  {
+    const char *names[2] = {"Case.txt", "case.txt"};
+    size_t nl = 8;
+    const char *c = "one";
+    size_t cl = 3;
+    uint32_t crc = por_crc32((const uint8_t *)c, cl);
+    size_t total = 2 * (30 + nl + cl) + 2 * (46 + nl) + 22;
+    uint8_t *b = por_calloc(1, total);
+    size_t p = 0;
+#define W32(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); \
+                    b[p++] = (uint8_t)((v) >> 16); b[p++] = (uint8_t)((v) >> 24); } while (0)
+#define W16(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); } while (0)
+    uint32_t offs[2];
+    for (int i = 0; i < 2; i++) {
+      offs[i] = (uint32_t)p;
+      W32(0x04034b50u); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(crc); W32(3); W32(3); W16((uint16_t)nl); W16(0);
+      memcpy(b + p, names[i], nl); p += nl;
+      memcpy(b + p, c, cl); p += cl;
+    }
+    uint32_t cd_off = (uint32_t)p;
+    for (int i = 0; i < 2; i++) {
+      W32(0x02014b50u); W16(20); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(crc); W32(3); W32(3);
+      W16((uint16_t)nl); W16(0); W16(0); W16(0); W16(0); W32(0); W32(offs[i]);
+      memcpy(b + p, names[i], nl); p += nl;
+    }
+    uint32_t cd_size = (uint32_t)p - cd_off;
+    W32(0x06054b50u); W16(0); W16(0); W16(2); W16(2);
+    W32(cd_size); W32(cd_off); W16(0);
+    size_t blen = p;
+#undef W32
+#undef W16
+    char err[256] = "";
+    CHECK(zip_extract(b, blen, dest, err, sizeof err) != 0,
+          "case-insensitive duplicate accepted");
+    CHECK(strstr(err, "duplicate") != NULL, "case-dup message: %s", err);
+    free(b);
+  }
+
+  /* partial-failure rollback: a valid entry followed by a bad one must
+   * leave no file from the valid entry behind in the destination */
+  {
+    const char *oknm = "part.txt";
+    size_t nl = 8;
+    const char *c = "data";
+    size_t cl = 4;
+    uint32_t crc = por_crc32((const uint8_t *)c, cl);
+    size_t total = 2 * (30 + nl + cl) + 2 * (46 + nl) + 22;
+    uint8_t *b = por_calloc(1, total);
+    size_t p = 0;
+#define W32(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); \
+                    b[p++] = (uint8_t)((v) >> 16); b[p++] = (uint8_t)((v) >> 24); } while (0)
+#define W16(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); } while (0)
+    uint32_t offs[2];
+    for (int i = 0; i < 2; i++) {
+      offs[i] = (uint32_t)p;
+      W32(0x04034b50u); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(crc); W32(4); W32(4); W16((uint16_t)nl); W16(0);
+      memcpy(b + p, oknm, nl); p += nl;
+      memcpy(b + p, c, cl); p += cl;
+    }
+    uint32_t cd_off = (uint32_t)p;
+    for (int i = 0; i < 2; i++) {
+      W32(0x02014b50u); W16(20); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(crc); W32(4); W32(4);
+      W16((uint16_t)nl); W16(0); W16(0); W16(0); W16(0); W32(0); W32(offs[i]);
+      memcpy(b + p, oknm, nl); p += nl;
+    }
+    uint32_t cd_size = (uint32_t)p - cd_off;
+    W32(0x06054b50u); W16(0); W16(0); W16(2); W16(2);
+    W32(cd_size); W32(cd_off); W16(0);
+    size_t blen = p;
+#undef W32
+#undef W16
+    /* corrupt the second entry's CRC field (central dir entry 2 at cd_off +
+     * first record size): make its data CRC mismatch */
+    uint8_t *bad = por_alloc(blen);
+    memcpy(bad, b, blen);
+    /* flip the second entry's data byte */
+    bad[offs[1] + 30 + nl] ^= 0xFF;
+    char err[256] = "";
+    char ppath[700];
+    snprintf(ppath, sizeof ppath, "%s/%s", dest, oknm);
+    CHECK(zip_extract(bad, blen, dest, err, sizeof err) != 0,
+          "CRC-corrupt second entry accepted");
+    CHECK(!fs_exists(ppath), "partial extraction left %s behind", ppath);
+    free(bad);
+    free(b);
+  }
+
+  /* truncated archives: chop the EOCD / central directory */
+  {
+    size_t len = 0;
+    uint8_t *arc = craft_zip1("good.txt", 8, "ok", 2, &len);
+    size_t cut = len - 10;
+    char err[256] = "";
+    CHECK(zip_extract(arc, cut, dest, err, sizeof err) != 0,
+          "truncated archive accepted");
+    CHECK(zip_extract(arc, 0, dest, err, sizeof err) != 0,
+          "empty archive accepted");
+    uint8_t *bad = por_alloc(len);
+    memcpy(bad, arc, len);
+    bad[len - 22] = 'X'; /* break EOCD signature */
+    CHECK(zip_extract(bad, len, dest, err, sizeof err) != 0,
+          "no-EOCD archive accepted");
+    free(bad);
+    free(arc);
+  }
+
+  /* duplicate entry names: refuse to extract twice */
+  {
+    size_t len = 0;
+    uint8_t *a = craft_zip1("dup.txt", 7, "one", 3, &len);
+    /* build a 2-entry archive by hand from two single-entry archives is
+     * messy; instead verify the *same* archive containing one entry twice
+     * is rejected by the duplicate check via a crafted two-entry file. */
+    free(a);
+    /* craft 2-entry archive directly */
+    const char *nm = "dup.txt";
+    size_t nl = 7;
+    const char *c1 = "one", *c2 = "two";
+    size_t cl = 3;
+    uint32_t crc1 = por_crc32((const uint8_t *)c1, cl);
+    uint32_t crc2 = por_crc32((const uint8_t *)c2, cl);
+    size_t total = 2 * (30 + nl + cl) + 2 * (46 + nl) + 22;
+    uint8_t *b = por_calloc(1, total);
+    size_t p = 0;
+#define W32(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); \
+                    b[p++] = (uint8_t)((v) >> 16); b[p++] = (uint8_t)((v) >> 24); } while (0)
+#define W16(v) do { b[p++] = (uint8_t)(v); b[p++] = (uint8_t)((v) >> 8); } while (0)
+    uint32_t offs[2];
+    for (int i = 0; i < 2; i++) {
+      offs[i] = (uint32_t)p;
+      W32(0x04034b50u); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(i == 0 ? crc1 : crc2); W32(3); W32(3); W16((uint16_t)nl); W16(0);
+      memcpy(b + p, nm, nl); p += nl;
+      memcpy(b + p, i == 0 ? c1 : c2, cl); p += cl;
+    }
+    uint32_t cd_off = (uint32_t)p;
+    for (int i = 0; i < 2; i++) {
+      W32(0x02014b50u); W16(20); W16(20); W16(0); W16(0); W16(0); W16(0x21);
+      W32(i == 0 ? crc1 : crc2); W32(3); W32(3);
+      W16((uint16_t)nl); W16(0); W16(0); W16(0); W16(0); W32(0); W32(offs[i]);
+      memcpy(b + p, nm, nl); p += nl;
+    }
+    uint32_t cd_size = (uint32_t)p - cd_off;
+    W32(0x06054b50u); W16(0); W16(0); W16(2); W16(2);
+    W32(cd_size); W32(cd_off); W16(0);
+    size_t blen = p;
+#undef W32
+#undef W16
+    char err[256] = "";
+    CHECK(zip_extract(b, blen, dest, err, sizeof err) != 0,
+          "duplicate entries accepted");
+    CHECK(strstr(err, "duplicate") != NULL, "duplicate message: %s", err);
+    free(b);
+  }
+
+  /* symlink entry (unix mode S_IFLNK) rejected */
+  {
+    size_t len = 0;
+    uint8_t *b = craft_zip1("link", 4, "/etc/passwd", 11, &len);
+    /* patch central directory ext_attr high 16 bits to S_IFLNK|0777 */
+    /* find central directory signature */
+    size_t cd = 0;
+    for (size_t i = 0; i + 4 <= len; i++)
+      if (b[i] == 0x50 && b[i + 1] == 0x4b && b[i + 2] == 1 && b[i + 3] == 2) { cd = i; break; }
+    /* ver_made at +4 (unix creator = 3 << 8), ext_attr at +38 */
+    b[cd + 4] = 0; b[cd + 5] = 3;
+    uint32_t attr = (uint32_t)(0120777u) << 16;
+    b[cd + 38] = (uint8_t)attr; b[cd + 39] = (uint8_t)(attr >> 8);
+    b[cd + 40] = (uint8_t)(attr >> 16); b[cd + 41] = (uint8_t)(attr >> 24);
+    char err[256] = "";
+    CHECK(zip_extract(b, len, dest, err, sizeof err) != 0,
+          "symlink entry accepted");
+    CHECK(strstr(err, "symlink") != NULL, "symlink message: %s", err);
+    free(b);
+  }
+
   fs_rm_rf(dir);
   free(dir);
 }
@@ -735,6 +1054,38 @@ static void test_module_bridge(void) {
   free(root);
 }
 
+/* fs helpers: mkdir_p must not accept a regular file as a directory, and
+ * write_file must replace atomically (no temp files left behind). */
+static void test_fs_helpers(void) {
+  char *dir = mktmp("fshelpers");
+  char f[700], sub[800];
+  snprintf(f, sizeof f, "%s/afile", dir);
+  CHECK(fs_write_file(f, "hello", 5) == 0, "write_file failed");
+  CHECK(fs_mkdir_p(f) != 0, "mkdir_p accepted a regular file");
+  snprintf(sub, sizeof sub, "%s/afile/nested", dir);
+  CHECK(fs_mkdir_p(sub) != 0, "mkdir_p created under a regular file");
+  snprintf(sub, sizeof sub, "%s/a/b/c", dir);
+  CHECK(fs_mkdir_p(sub) == 0, "mkdir_p failed on a fresh path");
+  CHECK(fs_is_dir(sub), "mkdir_p did not create nested dirs");
+  /* overwrite the file twice: content replaced, no .por-tmp leftovers */
+  CHECK(fs_write_file(f, "second", 6) == 0, "write_file overwrite failed");
+  size_t n = 0;
+  char *txt = fs_read_file(f, &n);
+  CHECK(txt && n == 6 && memcmp(txt, "second", 6) == 0, "atomic write content");
+  free(txt);
+  DIR *dh = opendir(dir);
+  int leftover = 0;
+  if (dh) {
+    struct dirent *de;
+    while ((de = readdir(dh)) != NULL)
+      if (strstr(de->d_name, ".por-tmp") != NULL) leftover = 1;
+    closedir(dh);
+  }
+  CHECK(!leftover, "temp file left behind by fs_write_file");
+  fs_rm_rf(dir);
+  free(dir);
+}
+
 int main(void) {
   test_sha256();
   test_json();
@@ -742,9 +1093,11 @@ int main(void) {
   test_manifest();
   test_lockfile();
   test_zip();
+  test_zip_hostile();
   test_resolver();
   test_registry_local();
   test_module_bridge();
+  test_fs_helpers();
   printf("pkg: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

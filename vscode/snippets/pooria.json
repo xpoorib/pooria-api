@@ -1,0 +1,192 @@
+{
+  "let binding": {
+    "prefix": "let",
+    "body": [
+      "let ${1:name} be ${2:value}."
+    ],
+    "description": "Declare a mutable binding"
+  },
+  "let typed": {
+    "prefix": "lett",
+    "body": [
+      "let ${1:name} as ${2:Int} be ${3:0}."
+    ],
+    "description": "Declare a typed mutable binding"
+  },
+  "fix constant": {
+    "prefix": "fix",
+    "body": [
+      "fix ${1:NAME} be ${2:value}."
+    ],
+    "description": "Declare an immutable binding"
+  },
+  "function": {
+    "prefix": "fun",
+    "body": [
+      "function ${1:name}(${2:a} as ${3:Int}) as ${4:Int}",
+      "  ${5:return a.}",
+      "end"
+    ],
+    "description": "Declare a function"
+  },
+  "function void": {
+    "prefix": "funv",
+    "body": [
+      "function ${1:name}() as Void",
+      "  ${2:print(\"hello\").}",
+      "end"
+    ],
+    "description": "Declare a Void function"
+  },
+  "anonymous function (closure)": {
+    "prefix": "anon",
+    "body": [
+      "let ${1:double} be function(${2:x} as ${3:Int}) as ${4:Int}",
+      "  return ${2:x} * 2.",
+      "end."
+    ],
+    "description": "Anonymous function (closure) bound with let"
+  },
+  "record type": {
+    "prefix": "type",
+    "body": [
+      "type ${1:Name} { ${2:x} as ${3:Int} }",
+      "",
+      "let ${4:v} be ${1:Name} { ${2:x}: ${5:0} }."
+    ],
+    "description": "Declare a record type and an instance"
+  },
+  "if": {
+    "prefix": "if",
+    "body": [
+      "if ${1:condition} then",
+      "  ${2:print(\"yes\").}",
+      "end"
+    ],
+    "description": "if / then / end"
+  },
+  "if else": {
+    "prefix": "ife",
+    "body": [
+      "if ${1:condition} then",
+      "  ${2:print(\"yes\").}",
+      "else",
+      "  ${3:print(\"no\").}",
+      "end"
+    ],
+    "description": "if / else / end"
+  },
+  "else if chain": {
+    "prefix": "elif",
+    "body": [
+      "if ${1:condition} then",
+      "  ${2:print(\"a\").}",
+      "else if ${3:other} then",
+      "  ${4:print(\"b\").}",
+      "else",
+      "  ${5:print(\"c\").}",
+      "end"
+    ],
+    "description": "else-if chain (single end)"
+  },
+  "while loop": {
+    "prefix": "while",
+    "body": [
+      "let ${1:i} be 0.",
+      "while ${1:i} < 10 do",
+      "  print(to_text(${1:i})).",
+      "  set ${1:i} to ${1:i} + 1.",
+      "end"
+    ],
+    "description": "while / do / end loop"
+  },
+  "for range loop": {
+    "prefix": "forr",
+    "body": [
+      "for ${1:i} from 1 to ${2:10} do",
+      "  ${3:print(to_text(i)).}",
+      "end"
+    ],
+    "description": "for ... from ... to ... do loop"
+  },
+  "for-in loop": {
+    "prefix": "fori",
+    "body": [
+      "let ${1:xs} be [1, 2, 3].",
+      "for ${2:item} in ${1:xs} do",
+      "  print(${2:item}).",
+      "end"
+    ],
+    "description": "for ... in ... do loop"
+  },
+  "attempt rescue": {
+    "prefix": "try",
+    "body": [
+      "attempt",
+      "  ${1:print(\"trying\").}",
+      "rescue e as Error",
+      "  print(e.message).",
+      "end"
+    ],
+    "description": "attempt / rescue / end error handling"
+  },
+  "use stdlib module": {
+    "prefix": "usem",
+    "body": [
+      "use ${1:Math}."
+    ],
+    "description": "Import a standard-library module"
+  },
+  "use file module": {
+    "prefix": "usef",
+    "body": [
+      "use \"${1:helpers}\"."
+    ],
+    "description": "Import a file module"
+  },
+  "list literal": {
+    "prefix": "list",
+    "body": [
+      "let ${1:xs} be [${2:1, 2, 3}]."
+    ],
+    "description": "List literal"
+  },
+  "map literal": {
+    "prefix": "map",
+    "body": [
+      "let ${1:m} be { \"${2:key}\": ${3:value} }."
+    ],
+    "description": "Map literal"
+  },
+  "list push": {
+    "prefix": "push",
+    "body": [
+      "use Collections.",
+      "let ${1:xs} be [].",
+      "Collections.list_push(${1:xs}, ${2:value})."
+    ],
+    "description": "Append to a list via the Collections module"
+  },
+  "main program": {
+    "prefix": "main",
+    "body": [
+      "# ${1:POORIA program}.",
+      "print(\"Hello, POORIA!\")."
+    ],
+    "description": "Minimal program boilerplate"
+  },
+  "print expression": {
+    "prefix": "pr",
+    "body": [
+      "print(${1:value})."
+    ],
+    "description": "Print a value"
+  },
+  "raise error": {
+    "prefix": "raise",
+    "body": [
+      "raise \"${1:message}\"."
+    ],
+    "description": "Raise an error value"
+  }
+}

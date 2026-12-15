@@ -1,0 +1,47 @@
+name: Release
+
+# Runs when a GitHub release is published: verifies the tree, builds the
+# Linux binary and attaches it (plus a checksum) to the release.
+on:
+  release:
+    types: [published]
+
+# least privilege: write is required only to upload assets to this release
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    name: build, test, attach assets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make
+
+      - name: Full test suite
+        run: make test
+
+      - name: Package artifacts
+        run: |
+          set -eu
+          ver="${GITHUB_REF_NAME}"
+          stage="pooria-${ver}-linux-x86_64"
+          mkdir -p dist "$stage"
+          cp por "$stage/"
+          cp README.md "$stage/" 2>/dev/null || true
+          tar -czf "dist/${stage}.tar.gz" "$stage"
+          (cd dist && sha256sum "${stage}.tar.gz" > "${stage}.tar.gz.sha256")
+          cat "dist/${stage}.tar.gz.sha256"
+
+      - name: Upload assets to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release upload "${GITHUB_REF_NAME}" \
+            "dist/poria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" \
+            "dist/poria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz.sha256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber

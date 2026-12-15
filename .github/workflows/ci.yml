@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**', 'arena/**']
+  pull_request:
+    branches: [main]
+
+# least privilege: this workflow only reads the repository
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: build + test (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make
+
+      - name: Unit + integration + package tests
+        run: make test
+
+      - name: Package-manager end-to-end (mock registry, no network)
+        run: bash tests/package.sh
+
+  clang:
+    name: build + test (Ubuntu, Clang)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (Clang)
+        run: make CC=clang
+
+      # includes fuzz-smoke (built with Clang here)
+      - name: Tests (incl. fuzz smoke)
+        run: make CC=clang test
+
+  fuzz:
+    name: libFuzzer smoke (Clang, ASan/UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # builds every target with -fsanitize=fuzzer,address,undefined and
+      # runs a bounded number of iterations against the seed corpus;
+      # any crash/hang/OOM fails the job (artifacts land in fuzz/crashes/)
+      - name: Build and run all seven targets
+        run: bash fuzz/libfuzzer.sh 20000
+
+  macos:
+    name: build + test (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make
+
+      # includes fuzz-smoke (the harness skips `timeout` on stock macOS;
+      # the driver's per-input alarm still bounds hangs)
+      - name: Tests (incl. fuzz smoke)
+        run: make test
+
+  asan:
+    name: ASan/UBSan + leak detection (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run everything under sanitizers
+        run: make test-asan
+
+  windows:
+    name: build + test (Windows, MSYS2 UCRT64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            make
+            diffutils
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Build
+        run: make PYTHON=python por tests/unit tests/pkg
+
+      # split per suite so a Windows-only failure names itself
+      - name: Diagnostics
+        run: |
+          echo "::notice::tests/: $(ls -1 tests | tr '\n' ' ')"
+          echo "::notice::root binaries: $(ls -1 por* 2>/dev/null | tr '\n' ' ')"
+          echo "::notice::PATH=$PATH"
+          echo "::notice::uname=$(uname -s) OS=${OS:-unset}"
+          echo "::notice::link flags: $(make -n por 2>/dev/null | grep -o '\-Wl,--stack,[0-9]*' || echo NO-STACK-FLAG)"
+
+      # Each suite runs with its output captured and echoed as ::error::
+      # annotations on failure, because raw step logs live on a host this
+      # sandbox cannot reach; annotations come back through the API.
+      - name: Language unit tests
+        run: |
+          ./tests/unit.exe > suite.out 2>&1 || { sed 's/^/::error::/' suite.out; exit 1; }
+          tail -1 suite.out
+
+      - name: Package unit tests
+        run: |
+          ./tests/pkg.exe > suite.out 2>&1 || { sed 's/^/::error::/' suite.out; exit 1; }
+          tail -1 suite.out
+
+      - name: Integration tests
+        run: |
+          bash tests/integration.sh > suite.out 2>&1 || { sed 's/^/::error::/' suite.out; exit 1; }
+          tail -1 suite.out
+
+      - name: Package-manager E2E tests
+        run: |
+          bash tests/package.sh > suite.out 2>&1 || { sed 's/^/::error::/' suite.out; exit 1; }
+          tail -1 suite.out
+
+  vscode:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # extension tests execute the real compiler (compiler.test.ts
+      # asserts the binary exists)
+      - name: Build compiler
+        run: make
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - name: Install
+        working-directory: vscode
+        run: npm ci
+
+      # the extension ships generated copies of the stdlib; they must
+      # match what gen:stdlib produces from lib/*.por (pretest regenerates
+      # them locally, which previously hid committed drift)
+      - name: Generated stdlib fixtures in sync
+        run: |
+          cd vscode
+          npm run gen:stdlib
+          cd ..
+          if ! git diff --exit-code -- vscode/lib; then
+            echo "::error::vscode/lib is stale - run 'cd vscode && npm run gen:stdlib' and commit the result"
+            exit 1
+          fi
+
+      - name: Extension tests
+        working-directory: vscode
+        run: npm test

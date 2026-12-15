@@ -1,0 +1,15 @@
+# Execution-critical files must stay LF even on Windows checkouts
+# (autocrlf would otherwise produce CRLF shell scripts and Makefiles
+# that MSYS2 cannot run).
+*.sh    text eol=lf
+*.por   text eol=lf
+Makefile text eol=lf
+*.yml   text eol=lf
+*.py    text eol=lf
+*.c     text eol=lf
+*.h     text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+# binary artifacts
+*.pbc   binary
+*.ppkg  binary

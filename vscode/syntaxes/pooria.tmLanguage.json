@@ -1,0 +1,134 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "POORIA",
+  "scopeName": "source.poria",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#decl-functions" },
+    { "include": "#decl-types" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#builtin-types" },
+    { "include": "#prelude-functions" },
+    { "include": "#function-calls" },
+    { "include": "#invalid-assign" },
+    { "include": "#operators" },
+    { "include": "#accessor" },
+    { "include": "#terminator" }
+  ],
+  "repository": {
+    "comments": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.poria"
+    },
+    "strings": {
+      "name": "string.quoted.double.poria",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.poria" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.poria" } },
+      "patterns": [
+        {
+          "match": "\\\\(n|t|r|\\\\|\")",
+          "name": "constant.character.escape.poria"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "match": "\\b0[xX][0-9a-fA-F]([0-9a-fA-F_]*[0-9a-fA-F])?\\b",
+          "name": "constant.numeric.hex.poria"
+        },
+        {
+          "match": "\\b\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d[\\d_]*)?\\b",
+          "name": "constant.numeric.decimal.poria"
+        }
+      ]
+    },
+    "decl-functions": {
+      "match": "\\b(function|native)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.poria" },
+        "2": { "name": "entity.name.function.poria" }
+      }
+    },
+    "decl-types": {
+      "match": "\\b(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.poria" },
+        "2": { "name": "entity.name.type.poria" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(use|type|function|native|as|let|fix|be|set|to)\\b",
+          "name": "keyword.declaration.poria"
+        },
+        {
+          "match": "\\b(if|then|else|while|do|for|in|from|by|return|break|continue|raise|attempt|rescue|end)\\b",
+          "name": "keyword.control.poria"
+        },
+        {
+          "match": "\\b(and|or|not)\\b",
+          "name": "keyword.operator.logical.poria"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "match": "\\b(true|false)\\b",
+          "name": "constant.language.boolean.poria"
+        },
+        {
+          "match": "\\bnil\\b",
+          "name": "constant.language.nil.poria"
+        }
+      ]
+    },
+    "builtin-types": {
+      "match": "\\b(Int|Num|Bool|Text|Void|Nil|Any|Func|Error|List|Map)\\b",
+      "name": "storage.type.poria"
+    },
+    "prelude-functions": {
+      "match": "\\b(print|input|len|type_of|to_text|to_int|to_num)\\b(?=\\s*\\()",
+      "name": "support.function.poria"
+    },
+    "function-calls": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+      "name": "variable.function.poria"
+    },
+    "invalid-assign": {
+      "match": "(?<=[A-Za-z0-9_\\)\\]\\}])\\s*=\\s*(?!=)",
+      "name": "invalid.illegal.poria"
+    },
+    "operators": {
+      "patterns": [
+        {
+          "match": "==|!=|<=|>=|<|>",
+          "name": "keyword.operator.comparison.poria"
+        },
+        {
+          "match": "[+\\-*/%]",
+          "name": "keyword.operator.arithmetic.poria"
+        },
+        {
+          "match": "[,\\:\\(\\)\\[\\]\\{\\}]",
+          "name": "punctuation.poria"
+        }
+      ]
+    },
+    "accessor": {
+      "match": "(?<=\\w)\\.(?=\\w)",
+      "name": "punctuation.accessor.poria"
+    },
+    "terminator": {
+      "match": "(?<=[A-Za-z0-9_\\)\\]\\}\"])\\.(?=\\s|$)",
+      "name": "punctuation.terminator.poria"
+    }
+  }
+}

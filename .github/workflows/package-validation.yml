@@ -1,0 +1,83 @@
+name: Package validation
+
+# Validates package-manager artifacts that land in this repository:
+# manifests, lockfiles, .ppkg archives and registry documents.
+on:
+  pull_request:
+    paths:
+      - '**/pooria.json'
+      - '**/pooria.lock'
+      - '**/*.ppkg'
+      - 'registry/**'
+      - 'docs/package*.md'
+      - 'docs/registry.md'
+      - 'src/manifest.*'
+      - 'src/lockfile.*'
+      - 'src/zip.*'
+      - 'src/registry.*'
+      - 'tests/package.sh'
+      - 'tests/pkg.c'
+  push:
+    branches: [main, 'feature/**', 'arena/**']
+    paths:
+      - '**/pooria.json'
+      - '**/pooria.lock'
+      - '**/*.ppkg'
+      - 'registry/**'
+      - 'tests/package.sh'
+      - 'tests/pkg.c'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate manifests, locks, archives, registry docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        # `make` alone builds only `por`; this job also runs ./tests/pkg
+        run: make por tests/unit tests/pkg
+
+      - name: Package-manager unit tests (format + safety rules)
+        run: ./tests/pkg
+
+      - name: End-to-end suite (publish -> mock registry -> install -> verify)
+        run: bash tests/package.sh
+
+      - name: Validate committed manifests and lockfiles
+        run: |
+          set -eu
+          found=0
+          # Scope: package manifests/lockfiles only. vscode/snippets/
+          # pooria.json is a VS Code snippet collection, not a package
+          # manifest (this workflow previously failed on every run by
+          # validating it as one).
+          while IFS= read -r f; do
+            found=1
+            echo "validating $f"
+            ./por validate "$f"
+          done < <(find . -name pooria.json -o -name pooria.lock \
+                   | grep -v '/\.pooria/' | grep -v '^\./vscode/' || true)
+          if [ "$found" = 0 ]; then echo "no package manifests/lockfiles in tree (ok)"; fi
+
+      - name: Validate committed .ppkg archives
+        run: |
+          set -eu
+          found=0
+          while IFS= read -r f; do
+            found=1
+            echo "validating $f"
+            ./por validate "$f"
+          done < <(find . -name '*.ppkg' || true)
+          if [ "$found" = 0 ]; then echo "no archives in tree (ok)"; fi
+
+      - name: Validate registry documents (registry/**)
+        run: |
+          if [ -d registry ]; then
+            ./por validate registry
+          else
+            echo "no registry/ directory in this repository (ok)"
+          fi

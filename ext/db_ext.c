@@ -97,25 +97,28 @@ static DbCell *list_to_cells(VM *vm, Value listv, int *count, char *err, size_t 
   return cells;
 }
 
-/* Build a POORIA row Map from the current statement row. */
+/* Build a POORIA row Map from the current statement row.
+ *
+ * GC safety: every fresh object is on the VM stack before the next
+ * allocation can run (gc_alloc collects BEFORE allocating, so a value
+ * living only in a C local is freed by the key string's allocation —
+ * which is exactly what happened to the column value before this was
+ * restructured: under POR_GC_STRESS=1 the row value became the column
+ * name because the freed Str slot was reused for the key). */
 static Value row_to_map(VM *vm, DbStmt *st) {
-  int n = st ? 0 : 0;
-  (void)n;
   const DbBackend *be = db_backend_sqlite();
   if (!be) return val_nil();
   int cols = be->column_count(st);
   Map *m = map_new(vm, cols > 0 ? cols : 1);
   vm_push(vm, val_obj((Obj *)m));
-#define ROW_SET(key_str, key_len, val) do { \
-    Str *ks_ = str_new(vm, (key_str), (int)(key_len)); \
-    vm_push(vm, val_obj((Obj *)ks_)); \
-    map_set(vm, m, vm_pop(vm), (val)); \
-  } while (0)
   for (int i = 0; i < cols; i++) {
     const char *name = be->column_name(st, i);
     DbCell cell;
     memset(&cell, 0, sizeof cell);
     be->column(st, i, &cell);
+    /* key first, rooted on the stack while the value allocates */
+    Str *ks = str_new(vm, name, (int)strlen(name));
+    vm_push(vm, val_obj((Obj *)ks));
     Value v;
     switch (cell.type) {
       case DB_INT: v = val_int(cell.i); break;
@@ -128,12 +131,14 @@ static Value row_to_map(VM *vm, DbStmt *st) {
         break;
       default: v = val_nil(); break;
     }
-    ROW_SET(name, strlen(name), v);
+    vm_push(vm, v);
+    Value vv = vm_pop(vm);
+    Value kk = vm_pop(vm);
+    map_set(vm, m, kk, vv);
     if (vm->has_error) break;
   }
   vm_pop(vm);
   return val_obj((Obj *)m);
-#undef ROW_SET
 }
 
 static const DbBackend *backend_for(VM *vm, const char *dsn, const char *fn) {

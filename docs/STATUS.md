@@ -6,8 +6,12 @@ documents are scoped as follows:
 | document | role |
 |---|---|
 | **`docs/STATUS.md` (this file)** | current status, exact test counts, feature matrix |
-| `docs/FINAL_ROADMAP.md` | phase tracker (plan + per-phase evidence) |
-| `docs/FINAL_ENGINEERING_AUDIT.md` | consolidated findings register |
+| `docs/FINAL_ROADMAP.md` | phase tracker (plan + per-phase evidence; dated PR #12 batch — see `docs/REPAIR-2026-12-15.md` for the current audit-fix register) |
+| `docs/FINAL_ENGINEERING_AUDIT.md` | consolidated findings register (dated PR #12 batch — historical findings register) |
+| `docs/REPAIR-2026-12-15.md` | current repair/hardening register (this pass: GC-rooting fix, hostile-archive tests, sandboxed zip fuzz target, docs/SECURITY/licensing) |
+| `SECURITY.md` (root) | vulnerability reporting policy (private GitHub advisory channel) |
+| `docs/GETTING-STARTED.md` | tested install → first program → project → tests → packages walkthrough |
+| `LICENSING.md` (root) | fact record: repository has no project license yet; third-party licenses listed |
 | `docs/GITHUB_LINGUIST_SUPPORT.md` | Linguist upstream status + blocker |
 | `docs/ENGINEERING_AUDIT.md`, `docs/ENGINEERING_ROADMAP.md` | **HISTORICAL** — Phase 0–2 records, kept for provenance; their test counts are dated snapshots, not current |
 | `ROADMAP.md` (root) | feature/version ladder (user-facing) |
@@ -22,25 +26,32 @@ application framework, SDK commands).
 | suite | result | command |
 |---|---|---|
 | language unit | **496 / 0 failures** | `make test` → `./tests/unit` |
-| package unit | **149 / 0 failures** | `./tests/pkg` |
-| integration | **49 / 49** | `bash tests/integration.sh` |
+| package unit | **190 / 0 failures** | `./tests/pkg` |
+| integration | **50 / 50** | `bash tests/integration.sh` |
 | package-manager E2E | **69 / 69** | `bash tests/package.sh` |
 | examples gate | **12 / 12** | `bash tests/examples.sh` |
-| ecosystem stdlib/framework/SDK | **35 / 35** | `bash tests/stdlib.sh` |
+| ecosystem stdlib/framework/SDK | **36 / 36** | `bash tests/stdlib.sh` |
 | native `por test` suites | **4 files / 0 failed** | `por test tests` (crypto, database, framework, system_async) |
-| fuzz smoke | **7 targets × 3000 iters** (default seed) | `make fuzz-smoke` (in `make test`, POSIX) |
+| fuzz smoke | **8 targets × 3000 iters** (default seed) | `make fuzz-smoke` (in `make test`, POSIX) |
 | ASan/UBSan + leaks | **0 findings** over all of the above + ASan fuzz smoke | `make test-asan` |
 | VS Code extension | **89 passing** | `cd vscode && npm test` |
 
-Fuzz validation beyond smoke: 7 targets × 6000 iters × seeds
-{1, 42, 987654321} under ASan/UBSan = **126k executions, 0 findings**
-(2026-12-14).
+Fuzz validation beyond smoke (2026-12-14, 7-target era): 7 targets ×
+6000 iters × seeds {1, 42, 987654321} under ASan/UBSan = **126k
+executions, 0 findings**. The `zipextract` target was added 2026-12-15
+(sandboxed extraction to disk) and is covered by the smoke run and the
+libFuzzer job, not by that historical 126k run.
 
 **GC stress mode:** `POR_GC_STRESS=1` makes the collector run before
 *every* allocation; the integration suite runs a closures/records/maps/
 errors program in both modes and requires identical output. This found
 (and now guards) three real root-tracking defects (unrooted module
-objects, message/kind strings, raise paths).
+objects, message/kind strings, raise paths). 2026-12-15: the same mode
+found a fourth — `Database` row Maps built a column value in a C local
+before allocating the key string, so under stress the freed value was
+reused for the key and the row's value became the column name
+(`db_ext.c` `row_to_map`, fixed; the whole native test suite now runs
+under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
 
 ## Feature matrix (implemented · tested · partial · stub · blocked · missing)
 
@@ -52,14 +63,14 @@ objects, message/kind strings, raise paths).
 | VM execution | **tested** | overflow/div-zero/bounds/stack faults graceful; cycle-safe printing (depth 64) |
 | garbage collector | **tested** | **fixed 2026-12-14**: previously never freed (G-1); now iterative mark + exact accounting; long-run probe 30M allocs under 400 MB passes |
 | stdlib core (Math/Strings/Collections/IO/Files/Time) | **tested** | spec §12 tests; `lib/*.por` |
-| ecosystem stdlib (Crypto/JSON/Database/Network/Web/System/Async/UI) | **tested** | `lib/*.por` + `ext/*.c`; 35 ecosystem checks + 4 `por test` suites; docs/STDLIB.md |
+| ecosystem stdlib (Crypto/JSON/Database/Network/Web/System/Async/UI) | **tested** | `lib/*.por` + `ext/*.c`; 36 ecosystem checks + 4 `por test` suites; docs/STDLIB.md |
 | native extension layer (`ext/pooria.h`) | **tested** | handle table, GC rooting, arg validation, error throwing, suspension hook; ASan/UBSan clean |
 | app framework (`lib/App.por`) | **tested** | router/controllers/middleware/validation/sessions/auth/ORM/migrations; docs/FRAMEWORK.md; **library-level, not a compiler dependency** |
 | SQLite backend (`vendor/sqlite` 3.55.0) | **tested** | prepared statements, transactions, migrations, introspection |
 | Mbed TLS backend (`vendor/mbedtls` 3.6.2) | **tested** | hashes/HMAC/PBKDF2/AES-GCM/ChaCha20/CSPRNG/tokens; TLS client verify on by default |
 | async runtime | **tested** | cooperative tasks/channels/timers, cancellation; **not parallel threads** (documented) |
 | UI toolkit | **partial** | full widget tree + terminal renderer; **no windowed/graphical backend** |
-| package manager | **mostly complete** | manifest/semver/lockfile/SHA-256/offline/local+remote registries; 149+69 tests; remote-registry policy = approval-gated |
+| package manager | **mostly complete** | manifest/semver/lockfile/SHA-256/offline/local+remote registries; 190+69 tests; remote-registry policy = approval-gated |
 | `por` CLI: run/check/build/dis/repl/version/help/pkg | **tested** | integration + package suites |
 | `por test` | **tested** | recursive `*_test.por` discovery, per-file pass/fail with stage + timing, `--json`, `--verbose`; exit 0/1/2; integration suite |
 | `por fmt` | **tested** | AST printer, `#`-comments preserved, idempotent (`--check` = exit 1), syntax errors refuse (exit 2, file untouched); unit + integration suites |
@@ -71,7 +82,7 @@ objects, message/kind strings, raise paths).
 | VS Code extension | **tested** | own TS server, 89 tests, CI job |
 | standalone `por lsp` | **missing** | must not fork a second LS implementation (§10) |
 | debugger / DAP | **missing** | no claims until it works on real programs |
-| fuzzing | **tested (smoke)** | 7 targets, corpus, repro docs — *smoke/differential, no coverage claims*; `zip_extract`-to-disk explicitly not fuzzed (documented) |
+| fuzzing | **tested (smoke)** | 8 targets, corpus, repro docs — *smoke/differential, no coverage claims*; `zip_extract`-to-disk is fuzzed inside a disposable sandbox (`zipextract` target), with the deterministic hostile-archive battery in `tests/pkg.c` as the property gate |
 | CI: Ubuntu gcc, ASan, Windows MSYS2, VS Code, **Clang, libFuzzer, macOS** | **tested** | `.github/workflows/ci.yml` (7 jobs); MSVC unsupported (documented); macOS claims only if job green |
 | GitHub Linguist | **blocked (upstream policy)** | ≥2000 files/yr usage rule; actual POORIA files ≈ 0 — `GITHUB_LINGUIST_SUPPORT.md` |
 | self-hosting | **not started** | assessment-only phase pending |

@@ -9,10 +9,10 @@ demonstrated**; tooling not shipped is listed as planned, not present.
 ### Stage 1 — C implementation (current: DONE)
 The language, compiler and VM exist, written in C11:
 front end → IR → bytecode → verifier → `.pbc` → VM, plus standard library,
-CLI and REPL. `make test` runs 496 language unit checks, 149 package unit
-checks, 49 integration tests, 69 package-manager E2E tests, 12 examples
-tests, 35 ecosystem/stdlib/framework checks, 4 native `por test` suites and
-a 7-target fuzz smoke (see
+CLI and REPL. `make test` runs 496 language unit checks, 190 package unit
+checks, 50 integration tests, 69 package-manager E2E tests, 12 examples
+tests, 36 ecosystem/stdlib/framework checks, 4 native `por test` suites and
+an 8-target fuzz smoke (see
 `docs/STATUS.md` for the current authoritative numbers).
 `make bench` runs the reproducible micro-benchmark harness
 (`bench/README.md`) — the measurement base for any future performance work.

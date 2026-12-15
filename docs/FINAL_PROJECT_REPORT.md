@@ -1,5 +1,9 @@
 # POORIA — Final Project Report (Phase 3 batch, PR #12)
 
+> **HISTORICAL RECORD (2026-12-14).** Report for the PR #12 batch; test
+> counts and claims are that session's. Current status: `docs/STATUS.md`;
+> current repair register: `docs/REPAIR-2026-12-15.md`.
+
 **Date:** 2026-12-14 · **Branch:** `arena/e7904d41-pooria-language` ·
 **Mission:** Phase 3 (Runtime & VM) + fuzzing + CI stabilization +
 documentation consistency (master prompt §1–§12).

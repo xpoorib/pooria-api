@@ -231,6 +231,7 @@ static void usage(FILE *out) {
     "package manager:\n"
     "  por init [directory]     create a new project\n"
     "  por install [name[@ver]] add/sync dependencies\n"
+    "  por add <name[@ver]>     install and add to pooria.json (alias)\n"
     "  por remove <name>        drop a dependency\n"
     "  por update [name]        update within declared ranges\n"
     "  por list                 list installed packages\n"

@@ -24,7 +24,13 @@ Value vm_pop(VM *vm) { return pop(vm); }
  * then allocates again (e.g. message + kind strings before error_new)
  * must park it here — otherwise a collection in between frees it. */
 static void root_push(VM *vm, Value v) {
-  if (vm->n_tmp_roots < 8) vm->tmp_roots[vm->n_tmp_roots++] = v;
+  if (vm->n_tmp_roots >= POR_TMP_ROOTS_MAX) {
+    /* programming error in native/VM code: refusing to drop a root would
+     * risk a use-after-free, overflowing would corrupt the VM struct */
+    fprintf(stderr, "pooria: internal error: temporary root stack overflow\n");
+    exit(70);
+  }
+  vm->tmp_roots[vm->n_tmp_roots++] = v;
 }
 static void root_pop(VM *vm, int n) {
   vm->n_tmp_roots -= n;
@@ -75,6 +81,7 @@ void vm_raise(VM *vm, Value err) {
 }
 
 void vm_raise_msg(VM *vm, const char *kind, const char *fmt, ...) {
+  if (!fmt) fmt = "";
   va_list ap;
   va_start(ap, fmt);
   va_list ap2;

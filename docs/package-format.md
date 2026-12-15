@@ -52,16 +52,25 @@ Companion files written next to the archive:
 * absolute paths (`/…`), drive letters (`C:…`), backslashes as
   separators, empty names;
 * path traversal (`..` components, including `a/../../b`);
+* embedded NUL bytes in entry names;
 * symlink entries (UNIX mode `0120000` in external attributes when a
   UNIX creator is declared);
-* duplicate entry names;
+* duplicate entry names, including names that differ only by ASCII case
+  (`A.txt` / `a.txt` collide on Windows and macOS);
+* directory entries that carry data; a DOS directory attribute (`0x10`)
+  on a zero-byte entry without a trailing slash is extracted as a
+  directory;
 * local/central header name mismatches (swap attacks);
 * encrypted entries, non-stored methods, size mismatches between the
   central directory and the local header;
 * CRC mismatches (corruption or tampering);
 * entry-count, per-file and total-size bombs;
 * central directory not found within a bounded scan (≤ 65 557 bytes
-  from EOF) or pointing outside the file.
+  from EOF) or pointing outside the file, including 32-bit
+  `cd_off`/`cd_size` sums that would wrap.
+
+On failure, every file the call already wrote is removed before
+returning; the caller's destination directory itself is not deleted.
 
 Additional guarantees:
 

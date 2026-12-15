@@ -47,11 +47,17 @@ here are backed by code in `src/zip.c`, `src/registry.c`,
 
 See docs/package-format.md for the full list. In summary, extraction
 rejects traversal (`..`), absolute paths, drive letters, backslashes,
-symlinks, duplicate names, header swap attacks, encrypted or deflated
-entries (v1), CRC mismatches, and entry/size/count bombs (1024 entries,
-32 MiB/entry, 64 MiB total). Install extracts into a temporary directory
-and renames only after full validation, so a failed install cannot leave
-a half-package behind.
+embedded NUL bytes, symlinks, duplicate names (also names that differ
+only by ASCII case, which collide on Windows/macOS filesystems), header
+swap attacks, encrypted or deflated entries (v1), directory entries that
+carry data, CRC mismatches, 32-bit central-directory offset/size
+overflow, and entry/size/count bombs (1024 entries, 32 MiB/entry,
+64 MiB total). A DOS directory attribute (`0x10`) on a zero-byte entry
+without a trailing slash creates a directory rather than a file. If
+extraction fails partway, every file it already wrote is removed before
+returning, and install extracts into a temporary directory and renames
+only after full validation, so a failed install cannot leave a
+half-package behind.
 
 ### 4. Credentials are never exposed
 
@@ -82,7 +88,12 @@ a half-package behind.
 * No symlink following during package walks; symlinks in packages are
   refused outright (on disk and in archives).
 * Temp names embed the PID; directories are created with explicit
-  parents only.
+  parents only. `fs_mkdir_p` treats an existing *regular file* at a
+  target component as an error (it does not silently "succeed" on
+  EEXIST).
+* Whole-file writes (`pooria.json`, `pooria.lock`, extracted entries,
+  downloaded artifacts) go through a same-directory temp file +
+  `rename`, so a crash never leaves a truncated file at the final path.
 
 ## Residual risks (honest list)
 
@@ -114,13 +125,17 @@ Re-review of every untrusted-input boundary, after the runtime audit:
 | source text (lexer/parser/sema) | size capped by callers; nesting/limits per spec §9; error recovery bounded (≤10 errors) | **yes** (`lexer`, `parser`, `sema` targets) |
 | `.pbc` bytecode | magic/version/length/CRC gates → structural + jump + stack-dataflow verifier; capture-count and init-upvalue rules added; frame stack bounded at `VM_STACK_MAX` | **yes** (`pbc` target, CRC rewritten per mutation so mutations reach the verifier) |
 | JSON / manifest | depth/size limits in `json.c`; schema validation in `manifest_parse` | **yes** (`json`, `manifest`) |
-| zip archives | central-directory parsing bounds; per-entry CRC; `zip_path_safe` rejects traversal/absolute/`..` names; no symlink creation; deflated entries rejected (smaller parser surface) | **partially** — read-only parsing + `zip_path_safe` fuzzed; **`zip_extract`-to-disk deliberately not fuzzed** (a traversal bug would damage the host *during* the run); covered by package-test negative batteries instead — explicitly incomplete |
+| zip archives | central-directory parsing bounds (overflow-safe `cd_off`/`cd_size`); per-entry CRC; `zip_path_safe` rejects traversal/absolute/NUL/`..` names; case-insensitive duplicate rejection; DOS dir-attr handling; no symlink creation; deflated entries rejected (smaller parser surface); partial-extraction rollback | **partially** — read-only parsing + `zip_path_safe` fuzzed (`zip`); `zip_extract`-to-disk fuzzed inside a disposable sandbox dir under `$TMPDIR` (`zipextract` target, added 2026-12-15) — the harness catches crashes/hangs, **not** path escapes, which are gated by the deterministic hostile-archive battery in `tests/pkg.c` (`test_zip_hostile`) — explicitly incomplete as a proof |
 | filesystem ops | normalized paths, package-root escape check for quoted imports (compile.c F-9), least-privilege temp usage | no (not fuzzed) |
 | memory | exact GC accounting; bounded frames; bounded map probes; bounded fuzz inputs (8 KiB) + per-input 2 s alarm | enforced by harnesses |
 
 **Residual risks (honest):**
-* `zip_extract` end-to-end is not under fuzz (above) — mitigation is
-  the read-only parse fuzzing + package-test extraction batteries.
+* `zip_extract`-to-disk is now fuzzed in a sandbox, but that only proves
+  no crash/hang/sanitizer hit on the inputs tried; it does not prove no
+  path escape. The property is gated by the hostile-archive regression
+  battery in `tests/pkg.c` (zip-slip, absolute, drive, backslash, NUL,
+  case-duplicate, DOS dir-attr, overflow EOCD, truncation, symlink,
+  partial-rollback).
 * The VM executes verified-but-semantically-untrusted bytecode: verification
   bounds memory/stack/jumps but cannot prove program intent — `por run`
   is **not a security sandbox** (also stated in `package-manager.md` and

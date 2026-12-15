@@ -55,6 +55,7 @@ run_target sema    fuzz/corpus/src
 run_target pbc     fuzz/corpus/pbc
 run_target json    fuzz/corpus/json
 run_target zip     fuzz/corpus/zip
+run_target zipextract fuzz/corpus/zip
 run_target manifest fuzz/corpus/manifest
 
 exit $fail

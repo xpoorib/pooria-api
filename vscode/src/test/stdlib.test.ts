@@ -44,8 +44,9 @@ describe('stdlib catalog', () => {
     assert.ok(io.doc !== undefined || io.symbols.length > 0);
   });
 
-  it('prelude matches the spec (7 names)', () => {
-    assert.strictEqual(PRELUDE_ENTRIES.length, 7);
+  it('prelude matches the spec (8 names, incl. assert)', () => {
+    assert.strictEqual(PRELUDE_ENTRIES.length, 8);
+    assert.ok(PRELUDE_ENTRIES.some((p) => p.name === 'assert'));
   });
 
   it('bundled library files ship with the extension', () => {

@@ -10,9 +10,15 @@
 #include "parser.h"
 #include "source.h"
 #include "zip.h"
+#include "fs.h"
 
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+#if defined(__unix__) || defined(__APPLE__)
+#define FUZZ_POSIX 1
+#endif
 
 /* ---- lexer: tokenize until EOF/error ---------------------------------- */
 static int t_lexer(const uint8_t *d, size_t n) {
@@ -117,6 +123,46 @@ static int t_zip(const uint8_t *d, size_t n) {
   return 0;
 }
 
+/* ---- zipextract: zip_extract() to disk, sandboxed ---------------------
+ * Extraction performs filesystem writes, so it runs inside a disposable
+ * directory nested two levels under TMPDIR (/tmp): a path-escape bug would
+ * still land inside the sandbox root, never in the repository. Every
+ * iteration removes the extraction dir again and the sandbox is removed
+ * at process exit. (A finding here would be a crash/hang/escape; normal
+ * hostile archives are simply rejected by zip_extract.) */
+#ifdef FUZZ_POSIX
+static char g_zsandbox[1024];
+static char g_zdest[1100];
+static int g_zinit = 0;
+
+static void zcleanup(void) {
+  if (g_zsandbox[0]) fs_rm_rf(g_zsandbox);
+}
+
+static void zinit(void) {
+  if (g_zinit) return;
+  g_zinit = 1;
+  const char *tmp = getenv("TMPDIR");
+  if (!tmp || !*tmp) tmp = "/tmp";
+  snprintf(g_zsandbox, sizeof g_zsandbox, "%s/pooria-fuzzzip-%ld/s/a",
+           tmp, (long)getpid());
+  if (fs_mkdir_p(g_zsandbox) == 0) atexit(zcleanup);
+  snprintf(g_zdest, sizeof g_zdest, "%s/x", g_zsandbox);
+}
+#endif
+
+static int t_zipextract(const uint8_t *d, size_t n) {
+#ifdef FUZZ_POSIX
+  zinit();
+  char err[256];
+  (void)zip_extract(d, n, g_zdest, err, sizeof err);
+  fs_rm_rf(g_zdest);
+#else
+  (void)d; (void)n;
+#endif
+  return 0;
+}
+
 /* ---- manifest: pooria.json parse + validation ------------------------- */
 static int t_manifest(const uint8_t *d, size_t n) {
   Manifest m;
@@ -134,6 +180,7 @@ int fuzz_execute(const char *target, const uint8_t *data, size_t size) {
   if (strcmp(target, "pbc") == 0) return t_pbc(data, size);
   if (strcmp(target, "json") == 0) return t_json(data, size);
   if (strcmp(target, "zip") == 0) return t_zip(data, size);
+  if (strcmp(target, "zipextract") == 0) return t_zipextract(data, size);
   if (strcmp(target, "manifest") == 0) return t_manifest(data, size);
   return 0;
 }

@@ -87,12 +87,14 @@ static void lex_err(Lexer *lx, size_t start, const char *fmt, ...) {
   if (!lx->errs) return;
   int line, col;
   loc_at(lx, start, &line, &col);
+  if (!fmt) fmt = "";
   va_list ap;
   va_start(ap, fmt);
   va_list ap2;
   va_copy(ap2, ap);
   int n = vsnprintf(NULL, 0, fmt, ap);
   va_end(ap);
+  if (n < 0) n = 0;
   char *msg = por_alloc((size_t)n + 1);
   vsnprintf(msg, (size_t)n + 1, fmt, ap2);
   va_end(ap2);

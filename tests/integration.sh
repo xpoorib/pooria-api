@@ -629,5 +629,20 @@ print(len(empty)).
 EOF
 check "literal-join" 0 "$(printf '3.5\n0')" $POR run "$TMP/join.por"
 
+# --- directory symlink loop: tree walkers must not follow symlinks ------
+# (regression: `por test .` used stat() and collected the same *_test.por
+# dozens of times through a loop before hitting PATH_MAX)
+if command -v ln >/dev/null 2>&1 && ln -s . "$TMP/sl" 2>/dev/null; then
+  rm -f "$TMP/sl"
+  mkdir -p "$TMP/slroot/sub"
+  ln -s .. "$TMP/slroot/sub/up"
+  cat > "$TMP/slroot/a_test.por" <<'EOF'
+assert(true, "symlink loop test").
+EOF
+  check "symlink-loop-test-discovery" 0 "$(printf 'PASS  ./a_test.por (0ms)')" \
+    bash -c 'cd "$1" && "$2" test . | head -1' _ "$TMP/slroot" "$(pwd)/por"
+  rm -rf "$TMP/slroot"
+fi
+
 echo "integration: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

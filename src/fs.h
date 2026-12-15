@@ -8,6 +8,7 @@
 
 int fs_exists(const char *path);
 int fs_is_dir(const char *path);
+int fs_is_dir_nofollow(const char *path);
 int fs_is_file(const char *path);
 long fs_file_size(const char *path); /* -1 on error */
 

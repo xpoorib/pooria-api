@@ -635,17 +635,26 @@ static Value n_ui_render(VM *vm, Value *args, int argc) {
 /* Decode one byte/sequence into an event Map appended to `evs`. */
 static void decode_key(VM *vm, List *evs, const unsigned char *buf, int n, int *consumed);
 
+/* GC-safe put of a fresh Text value under a short constant key (or any
+ * key): the key and the value are both on the VM stack around every
+ * allocation, so argument evaluation order cannot expose an unrooted
+ * string to the collector. */
+static void ui_put_text(VM *vm, Map *m, const char *key, const char *data, int len) {
+  Str *ks = str_new(vm, key, (int)strlen(key));
+  vm_push(vm, val_obj((Obj *)ks));
+  Str *vs = str_new(vm, data, len);
+  vm_push(vm, val_obj((Obj *)vs));
+  Value vv = vm_pop(vm);
+  Value kk = vm_pop(vm);
+  map_set(vm, m, kk, vv);
+}
+
 static Value key_event(VM *vm, const char *key, const char *ch) {
   Map *m = map_new(vm, 4);
   vm_push(vm, val_obj((Obj *)m));
-  Str *kk = str_new(vm, "kind", 4); vm_push(vm, val_obj((Obj *)kk));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, "key", 3)));
-  Str *k2 = str_new(vm, "key", 3); vm_push(vm, val_obj((Obj *)k2));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, key, (int)strlen(key))));
-  if (ch) {
-    Str *k3 = str_new(vm, "ch", 2); vm_push(vm, val_obj((Obj *)k3));
-    map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, ch, 1)));
-  }
+  ui_put_text(vm, m, "kind", "key", 3);
+  ui_put_text(vm, m, "key", key, (int)strlen(key));
+  if (ch) ui_put_text(vm, m, "ch", ch, 1);
   Value v = vm_pop(vm);
   return v;
 }

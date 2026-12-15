@@ -702,7 +702,7 @@ static void walk_dir(const char *dir, char ***files, int *n, int *cap) {
     if (e->d_name[0] == '.') continue;
     char *full = fs_join(dir, e->d_name);
     if (!full) continue;
-    if (fs_is_dir(full)) {
+    if (fs_is_dir_nofollow(full)) {
       walk_dir(full, files, n, cap);
       free(full);
       continue;

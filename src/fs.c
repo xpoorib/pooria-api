@@ -9,6 +9,15 @@
 
 #include "portable.h"
 
+#ifdef _WIN32
+#include <process.h>
+#define fs_getpid() _getpid()
+#else
+#define fs_getpid() getpid()
+#endif
+/* unlink() is portable across the POSIX and MinGW CRT builds used here */
+#define fs_unlink(p) unlink(p)
+
 int fs_exists(const char *path) {
   struct stat st;
   return path && stat(path, &st) == 0;
@@ -17,6 +26,13 @@ int fs_exists(const char *path) {
 int fs_is_dir(const char *path) {
   struct stat st;
   return path && stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* True only for a real directory, not a symlink to one (lstat). Used by
+ * recursive tree walkers so `ln -s .. loop` cannot recurse forever. */
+int fs_is_dir_nofollow(const char *path) {
+  struct stat st;
+  return path && lstat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 int fs_is_file(const char *path) {
@@ -30,6 +46,16 @@ long fs_file_size(const char *path) {
   return (long)st.st_size;
 }
 
+/* mkdir one level: success if it now exists, but only when it is a real
+ * directory. A regular file (or symlink to non-dir) at that path is an
+ * error — previously EEXIST was accepted blindly, so `fs_mkdir_p("x")`
+ * "succeeded" when `x` was a file, and later writes failed confusingly. */
+static int mkdir_one(const char *path) {
+  if (mkdir(path, 0755) == 0) return 0;
+  if (errno != EEXIST) return -1;
+  return fs_is_dir(path) ? 0 : -1;
+}
+
 int fs_mkdir_p(const char *path) {
   if (!path || !*path) return -1;
   char *tmp = por_strdup(path);
@@ -38,12 +64,11 @@ int fs_mkdir_p(const char *path) {
   for (char *p = tmp + 1; *p; p++) {
     if (*p == '/') {
       *p = 0;
-      if (mkdir(tmp, 0755) != 0 && errno != EEXIST) { free(tmp); return -1; }
+      if (mkdir_one(tmp) != 0) { free(tmp); return -1; }
       *p = '/';
     }
   }
-  int rc = 0;
-  if (mkdir(tmp, 0755) != 0 && errno != EEXIST) rc = -1;
+  int rc = mkdir_one(tmp);
   free(tmp);
   return rc;
 }
@@ -93,12 +118,24 @@ char *fs_read_file(const char *path, size_t *out_len) {
   return buf;
 }
 
+/* Write via a sibling temp file + rename so readers never observe a
+ * half-written manifest/lockfile/extracted entry. The temp name lives in
+ * the target directory (same filesystem, so rename is atomic). */
 int fs_write_file(const char *path, const void *data, size_t len) {
-  FILE *f = fopen(path, "wb");
-  if (!f) return -1;
+  if (!path || !*path) return -1;
+  static unsigned long seq = 0;
+  size_t plen = strlen(path);
+  char *tmp = por_alloc(plen + 48);
+  snprintf(tmp, plen + 48, "%s.por-tmp.%ld.%lu", path,
+           (long)fs_getpid(), ++seq);
+  FILE *f = fopen(tmp, "wb");
+  if (!f) { free(tmp); return -1; }
   int rc = 0;
   if (len && fwrite(data, 1, len, f) != len) rc = -1;
   if (fclose(f) != 0) rc = -1;
+  if (rc == 0 && rename(tmp, path) != 0) rc = -1;
+  if (rc != 0) fs_unlink(tmp);
+  free(tmp);
   return rc;
 }
 

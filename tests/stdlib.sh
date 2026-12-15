@@ -487,6 +487,20 @@ else
   fail=$((fail+1))
 fi
 
+# --- GC stress: every native suite must give identical results with the
+# collector running before every allocation (POR_GC_STRESS=1). This is how
+# the unrooted row-value use-after-free in db_ext.c was found: under stress
+# a DB row's value was reclaimed before the key string's allocation. -------
+out=$(POR_GC_STRESS=1 $POR test tests 2>&1)
+status=$?
+if [ "$status" = 0 ] && echo "$out" | grep -qE "[0-9]+ passed, 0 failed"; then
+  pass=$((pass+1))
+else
+  echo "FAIL por test tests under POR_GC_STRESS=1: status $status"
+  echo "$out" | tail -12
+  fail=$((fail+1))
+fi
+
 # --- temp helper cleanup check ------------------------------------------------
 if grep -q "web_poll_local" lib/Web.por; then
   echo "FAIL temp helper web_poll_local still in lib/Web.por"; fail=$((fail+1))

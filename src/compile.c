@@ -274,8 +274,11 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
   if (path) {
     /* file import, relative to the importing file's directory */
     resolved = por_strdup(from_dir && *from_dir ? from_dir : ".");
-    char *cand = por_alloc(strlen(resolved) + strlen(path) + 8);
-    sprintf(cand, "%s/%s", resolved, path);
+    const char *rdir = resolved ? resolved : ".";
+    const char *ppart = path ? path : "";
+    size_t cand_sz = strlen(rdir) + strlen(ppart) + 8;
+    char *cand = por_alloc(cand_sz);
+    snprintf(cand, cand_sz, "%s/%s", rdir, ppart);
     /* F-9: inside an installed package, quoted imports may not escape it. */
     char pkgroot[768];
     if (package_root_of(resolved, pkgroot, sizeof pkgroot)) {
@@ -311,7 +314,7 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
     if (!file_text && !strchr(base, '.')) {
       /* try adding .por */
       char *cand2 = por_alloc(strlen(cand) + 5);
-      sprintf(cand2, "%s.por", cand);
+      snprintf(cand2, strlen(cand) + 5, "%s.por", cand);
       file_text = read_file_or_null(cand2, &src_name);
       if (file_text) { free(cand); cand = cand2; }
       else free(cand2);
@@ -330,7 +333,7 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
     src_text = stdlib_source(name);
     if (src_text) {
       key = por_alloc(strlen(name) + 6);
-      sprintf(key, "std:%s", name);
+      snprintf(key, strlen(name) + 6, "std:%s", name);
     } else {
       char *pkg_text = pkg_module_source(name, from_dir, &key, &src_name);
       if (pkg_text) {
@@ -339,7 +342,9 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
       } else {
         diags_add(&cs->errs, NULL, line, col,
                   "unknown module '%s' (files must be quoted: use \"file\"; "
-                  "or install the package with 'por install %s')", name, name);
+                  "or install the package with 'por install %s'; a package "
+                  "name with '-' is imported via '_', e.g. use hello_lib.)",
+                  name, name);
         return NULL;
       }
     }

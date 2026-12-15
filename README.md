@@ -21,8 +21,8 @@ end
 
 Statements end with `.`, blocks open with an intro word (`then` / `do`) and
 close with `end`, there is no `=` operator (`let x be 1.` / `set x to 2.`), and
-the prelude exposes exactly seven names: `print input len type_of to_text
-to_int to_num`.
+the prelude exposes exactly eight names: `print input len type_of to_text
+to_int to_num assert` (see `spec/POORIA.md` §7.1).
 
 ## Quick start
 
@@ -130,7 +130,7 @@ Reference: **[docs/STDLIB.md](docs/STDLIB.md)** (all modules),
 | SDK commands | ✅ `por dev/serve/docs/doctor/db/lint/clean` (+ `add` alias) — docs/SDK.md |
 | CLI (`por`) + REPL | ✅ |
 | Package manager | ✅ `init/install/remove/update/list/search/info/verify/publish/validate`, lockfile, SHA-256 integrity, offline cache, local+remote registries |
-| Automated tests | ✅ 496 language unit + 149 package unit checks; 49 integration + 69 package-manager E2E + 12 examples + 35 ecosystem checks + 4 native `por test` suites; 7-target fuzz smoke |
+| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem checks + 4 native `por test` suites; 8-target fuzz smoke |
 | Platforms | ✅ Linux (Ubuntu) + Windows (MSYS2 UCRT64/MinGW-w64) — both green in CI on every push; macOS expected (POSIX paths) but untested; MSVC not supported |
 | VS Code extension | ✅ syntax grammar, diagnostics, completion, hover, go-to-definition/references, snippets — 89 tests, own CI job |
 | Standalone LSP (`por lsp`), debugger | ❌ not yet (see ROADMAP.md) |

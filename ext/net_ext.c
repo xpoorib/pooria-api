@@ -96,6 +96,22 @@ static void net_platform_init(void) {
   g_net_inited = 1;
 }
 
+
+/* GC-safe map insertion: a fresh key string and a fresh Text value are
+ * both parked on the VM stack around every allocation, so the C argument
+ * evaluation order of map_set(...) can never expose an unrooted object
+ * to the collector (gc_alloc collects BEFORE allocating). */
+static void map_put_text(VM *vm, Map *m, const char *key, const char *data, int len) {
+  Str *ks = str_new(vm, key, (int)strlen(key));
+  vm_push(vm, val_obj((Obj *)ks));
+  Str *vs = str_new(vm, data, len);
+  vm_push(vm, val_obj((Obj *)vs));
+  Value vv = vm_pop(vm);
+  Value kk = vm_pop(vm);
+  map_set(vm, m, kk, vv);
+}
+
+
 static Sock *sock_from_handle(VM *vm, Value hv, const char *fn) {
   Sock *s = (Sock *)por_handle_get(SLOT_NET_SOCK, (void *)(uintptr_t)hv.i);
   if (!s) por_throw_msg(vm, "fault", "%s: invalid or closed socket handle", fn);
@@ -372,10 +388,8 @@ static Value n_net_send(VM *vm, Value *args, int argc) {
 static Value recv_map(VM *vm, const char *kind, const char *data, int len) {
   Map *m = map_new(vm, 4);
   vm_push(vm, val_obj((Obj *)m));
-  Str *k1 = str_new(vm, "kind", 4); vm_push(vm, val_obj((Obj *)k1));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, kind, (int)strlen(kind))));
-  Str *k2 = str_new(vm, "data", 4); vm_push(vm, val_obj((Obj *)k2));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, data ? data : "", data ? len : 0)));
+  map_put_text(vm, m, "kind", kind, (int)strlen(kind));
+  map_put_text(vm, m, "data", data ? data : "", data ? len : 0);
   vm_pop(vm);
   return val_obj((Obj *)m);
 }
@@ -496,8 +510,7 @@ static Value addr_map(VM *vm, Sock *s, int peer) {
   }
   Map *m = map_new(vm, 4);
   vm_push(vm, val_obj((Obj *)m));
-  Str *k1 = str_new(vm, "host", 4); vm_push(vm, val_obj((Obj *)k1));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, host, (int)strlen(host))));
+  map_put_text(vm, m, "host", host, (int)strlen(host));
   Str *k2 = str_new(vm, "port", 4); vm_push(vm, val_obj((Obj *)k2));
   map_set(vm, m, vm_pop(vm), val_int(port));
   vm_pop(vm);
@@ -601,8 +614,7 @@ static Value n_net_udp_recv(VM *vm, Value *args, int argc) {
   if (w == 0) {
     Map *m = map_new(vm, 4);
     vm_push(vm, val_obj((Obj *)m));
-    Str *k = str_new(vm, "kind", 4); vm_push(vm, val_obj((Obj *)k));
-    map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, "timeout", 7)));
+    map_put_text(vm, m, "kind", "timeout", 7);
     vm_pop(vm);
     return val_obj((Obj *)m);
   }
@@ -626,14 +638,10 @@ static Value n_net_udp_recv(VM *vm, Value *args, int argc) {
   }
   Map *m = map_new(vm, 8);
   vm_push(vm, val_obj((Obj *)m));
-  Str *k;
-  k = str_new(vm, "kind", 4); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, "data", 4)));
-  k = str_new(vm, "data", 4); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, buf, n)));
-  k = str_new(vm, "host", 4); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, host, (int)strlen(host))));
-  k = str_new(vm, "port", 4); vm_push(vm, val_obj((Obj *)k));
+  map_put_text(vm, m, "kind", "data", 4);
+  map_put_text(vm, m, "data", buf, n);
+  map_put_text(vm, m, "host", host, (int)strlen(host));
+  Str *k = str_new(vm, "port", 4); vm_push(vm, val_obj((Obj *)k));
   map_set(vm, m, vm_pop(vm), val_int(port));
   vm_pop(vm);
   free(buf);
@@ -672,10 +680,8 @@ static Value n_net_resolve(VM *vm, Value *args, int argc) {
     } else continue;
     Map *m = map_new(vm, 4);
     vm_push(vm, val_obj((Obj *)m));
-    Str *k = str_new(vm, "address", 7); vm_push(vm, val_obj((Obj *)k));
-    map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, host, (int)strlen(host))));
-    k = str_new(vm, "family", 6); vm_push(vm, val_obj((Obj *)k));
-    map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, fam, (int)strlen(fam))));
+    map_put_text(vm, m, "address", host, (int)strlen(host));
+    map_put_text(vm, m, "family", fam, (int)strlen(fam));
     vm_pop(vm);
     Value mv = val_obj((Obj *)m);
     vm_push(vm, mv);
@@ -1014,15 +1020,11 @@ static Value n_net_tls_info(VM *vm, Value *args, int argc) {
   char subj[512] = "";
   const mbedtls_x509_crt *peer = mbedtls_ssl_get_peer_cert(&s->ssl);
   if (peer) mbedtls_x509_dn_gets(subj, sizeof subj, &peer->subject);
-  Str *k;
-  k = str_new(vm, "protocol", 8); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, proto ? proto : "", (int)strlen(proto ? proto : ""))));
-  k = str_new(vm, "cipher", 6); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, cipher ? cipher : "", (int)strlen(cipher ? cipher : ""))));
-  k = str_new(vm, "verified", 8); vm_push(vm, val_obj((Obj *)k));
+  map_put_text(vm, m, "protocol", proto ? proto : "", (int)strlen(proto ? proto : ""));
+  map_put_text(vm, m, "cipher", cipher ? cipher : "", (int)strlen(cipher ? cipher : ""));
+  Str *k = str_new(vm, "verified", 8); vm_push(vm, val_obj((Obj *)k));
   map_set(vm, m, vm_pop(vm), val_bool(s->tls == 1 ? (mbedtls_ssl_get_verify_result(&s->ssl) == 0) : 0));
-  k = str_new(vm, "peer_subject", 12); vm_push(vm, val_obj((Obj *)k));
-  map_set(vm, m, vm_pop(vm), val_obj((Obj *)str_new(vm, subj, (int)strlen(subj))));
+  map_put_text(vm, m, "peer_subject", subj, (int)strlen(subj));
   vm_pop(vm);
   return val_obj((Obj *)m);
 }

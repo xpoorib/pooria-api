@@ -1,9 +1,15 @@
 # POORIA — Final Roadmap
 
+> **HISTORICAL RECORD (PR #12 batch, 2026-12-14).** This is the phase
+> tracker as it stood when the PR #12 engineering batch closed. Test
+> counts and phase statuses below are snapshots of that date. **Current
+> status lives in `docs/STATUS.md`**; the current repair register is
+> `docs/REPAIR-2026-12-15.md`; the feature ladder is the root
+> `ROADMAP.md`.
+
 **Status board for the autonomous engineering mission.** Authoritative
-phase tracker; supersedes `docs/ENGINEERING_ROADMAP.md` (kept as the
-Phase 0–2 historical record). `ROADMAP.md` at the root remains the
-feature/version ladder.
+phase tracker for that batch; supersedes `docs/ENGINEERING_ROADMAP.md`
+(kept as the Phase 0–2 historical record).
 
 Status vocabulary: `NOT STARTED` · `IN PROGRESS` · `BLOCKED` ·
 `IMPLEMENTED` · `TESTED` · `PR OPEN` · `APPROVED` · `COMPLETED`.

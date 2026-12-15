@@ -26,6 +26,8 @@ typedef struct {
   int ntries;
 } Frame;
 
+#define POR_TMP_ROOTS_MAX 64
+
 struct VM {
   Image *im;
   Value *stack;
@@ -40,7 +42,7 @@ struct VM {
   int no_trace;  /* suppress the uncaught-error stderr trace (por test) */
   /* temporary GC roots for native/VM code that holds a fresh object in a
    * C variable across another allocation (see gc.c mark_roots) */
-  Value tmp_roots[8];
+  Value tmp_roots[POR_TMP_ROOTS_MAX];
   int n_tmp_roots;
 
   int has_error;

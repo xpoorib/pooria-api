@@ -53,9 +53,9 @@ export const BUILTIN_TYPES: ReadonlySet<string> = new Set([
   'Int', 'Num', 'Bool', 'Text', 'Void', 'Nil', 'Any', 'Func', 'Error',
 ]);
 
-/** Prelude of exactly seven names (spec §7.1). */
+/** Prelude of exactly eight names (spec §7.1). */
 export const PRELUDE: readonly string[] = [
-  'print', 'input', 'len', 'type_of', 'to_text', 'to_int', 'to_num',
+  'print', 'input', 'len', 'type_of', 'to_text', 'to_int', 'to_num', 'assert',
 ];
 
 function isLetter(c: string): boolean {

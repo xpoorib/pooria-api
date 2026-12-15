@@ -60,6 +60,9 @@ describe('analyzer', () => {
     // prelude usage:
     const a2 = analyze(URI, 'print("x").\n');
     assert.strictEqual(a2.occurrences[0].resolved.kind, 'prelude');
+    // assert is the 8th prelude name (spec §7.1) — must not be "unresolved"
+    const a3 = analyze(URI, 'assert(true, "ok").\n');
+    assert.strictEqual(a3.occurrences[0].resolved.kind, 'prelude');
   });
 
   it('scopes block locals and parameters', () => {

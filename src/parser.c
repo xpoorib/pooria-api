@@ -12,6 +12,7 @@ static void perr(Parser *p, const char *fmt, ...) {
   if (p->panic) return;
   p->panic = 1;
   p->at_eof = (p->cur.kind == TK_EOF);
+  if (!fmt) fmt = "";
   va_list ap;
   va_start(ap, fmt);
   va_list ap2;

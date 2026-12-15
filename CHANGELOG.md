@@ -3,6 +3,60 @@
 All notable changes to POORIA. Versions follow the compiler version in
 `src/common.h` (`POR_VERSION`).
 
+## Unreleased — Audit & repair pass (2026-12-15, after the ecosystem expansion)
+
+Independent audit of compiler, runtime/GC, package manager, CLI, docs,
+VS Code extension and test infrastructure, with fixes applied directly.
+Register: `docs/REPAIR-2026-12-15.md`.
+
+### Fixes
+
+- **GC rooting** (`ext/db_ext.c` `row_to_map`): values are rooted across
+  allocations; under `POR_GC_STRESS=1` Database rows previously returned
+  the column name in place of the value. All 15 unsequenced
+  `map_set(vm, K, vm_pop(vm))` sites in `ext/net_ext.c`/`ext/ui_ext.c`
+  converted to rooted helpers. `tests/stdlib.sh` runs the native suites
+  under `POR_GC_STRESS=1` (36 checks).
+- **ZIP extraction** (`src/zip.c`): overflow-safe `cd_off`/`cd_size`
+  check, case-insensitive duplicate rejection, DOS directory attribute
+  handling, rejection of directory entries carrying data, rollback of
+  files written when extraction fails partway.
+- **Filesystem** (`src/fs.c`): atomic `fs_write_file` (temp + rename);
+  `fs_mkdir_p` errors when a path component is a regular file; new
+  `fs_is_dir_nofollow` used by `por test`/`por fmt`/`por docs` so symlink
+  loops no longer recurse (`integration` 49 → 50).
+- **Package manager** (`src/pkgman.c`): check `fs_mkdir_p` results.
+- **VM** (`src/vm.*`, `ext/runtime.c`): temporary-root stack 8 → 64 and
+  hard error instead of silent drop / overflow.
+- **Build**: warnings visible only under `-O1`/ASan/UBSan cleared (null
+  format strings, `sprintf` → `snprintf`, truncation check in tests).
+- **VS Code**: regenerated `stdlib.json` + bundled `lib/*.por` for all 15
+  modules (ecosystem modules were missing); `assert` added to the
+  prelude (8 names, spec §7.1) and the prelude grammar rule.
+
+### Tests
+
+- `tests/pkg.c`: 149 → 172 hostile-archive battery, → 190 with fs-helper
+  and extra hostile ZIP cases, → 195 with the hyphenated-package import
+  mapping tests.
+- `tests/integration.sh`: 49 → 50 (symlink-loop discovery).
+- `tests/stdlib.sh`: 35 → 36 (native suite under GC stress).
+- `fuzz/`: new sandboxed `zipextract` target (8 targets total);
+  `make fuzz-smoke` runs it.
+- Full ASan/UBSan + leak run after the changes: 0 findings over all
+  suites and the 8-target fuzz smoke.
+
+### Documentation
+
+- New `SECURITY.md` (private vulnerability reporting, no invented
+  contact), `LICENSING.md` (repository has no root license yet — owner
+  decision; third-party licenses listed), `docs/GETTING-STARTED.md`
+  (every code block executed), `docs/REPAIR-2026-12-15.md` (register).
+- README prelude count fixed (seven → eight); test counts synced;
+  historical reports (`ENGINEERING_AUDIT`, `FINAL_ROADMAP`,
+  `FINAL_ENGINEERING_AUDIT`, `FINAL_PROJECT_REPORT`) labelled as dated
+  records.
+
 ## Unreleased — Ecosystem expansion (compiler 0.1.0)
 
 A large, additive expansion around the existing C11 compiler/VM. The
@@ -123,7 +177,7 @@ New modules (all written in POORIA and compile-checked with `por check`):
 
 ### Tests
 
-- `tests/stdlib.sh` (35 checks): Async, Crypto, JSON, Database, Network
+- `tests/stdlib.sh` (36 checks): Async, Crypto, JSON, Database, Network
   loopback (two processes), Web server+client loopback (two processes),
   UI, System, App framework end-to-end, `por doctor`, `por docs`,
   `por lint`, `por db` CLI, `por serve`, `por init`+`por dev`, and the

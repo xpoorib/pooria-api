@@ -15,6 +15,7 @@ and none should be inferred from the existence of these targets.
 | `pbc`      | `.pbc` deserializer + bytecode verifier              | binary         |
 | `json`     | raw JSON parser                                      | text           |
 | `zip`      | zip central-directory/entry parsing + `zip_path_safe`| binary         |
+| `zipextract` | `zip_extract()` to disk, sandboxed under `$TMPDIR/pooria-fuzzzip-<pid>/…` (removed after every input) | binary |
 | `manifest` | `pooria.json` parse + validation                     | text           |
 
 All inputs are capped at `FUZZ_MAX_INPUT` (8 KiB). Each driver iteration
@@ -22,18 +23,23 @@ has a 2 s alarm (a hang is a finding) and the standalone driver bounds
 its address space with `setrlimit` (skipped under ASan, which reserves
 its own shadow mapping).
 
-**Not fuzzed here, deliberately:** `zip_extract` end-to-end extraction to
-disk. Extraction performs filesystem writes; a path-traversal bug would
-damage the workspace *during* the run instead of being reported. Archive
-parsing and path normalisation are fuzzed read-only (`zip_read_entry`,
-`zip_has_entry`, `zip_path_safe`); extraction behaviour is covered by
-the package test suite (`tests/package.sh` negative batteries). This is
-an explicitly incomplete area, not a solved one.
+**Extraction-to-disk (`zipextract`):** `zip_extract` is exercised to disk,
+but inside a disposable sandbox directory created two levels under `TMPDIR`
+(`$TMPDIR/pooria-fuzzzip-<pid>/s/a/x`) that is emptied after every input
+and removed at process exit. A traversal bug would still land inside that
+sandbox root rather than the repository, and the harness only claims to
+catch crashes, hangs and sanitizer findings — it does **not** prove a
+hostile archive cannot write outside `dest_dir` on every platform. The
+deterministic hostile-archive battery in `tests/pkg.c`
+(`test_zip_hostile`: zip-slip, absolute path, drive letter, backslash,
+embedded NUL, truncated/corrupt central directory, duplicate entries,
+symlink entries) is the regression gate for that property; the fuzz target
+is coverage of the same code path, not a proof.
 
 ## Running
 
 ```sh
-make fuzz-smoke        # standalone gcc driver, all 7 targets, ~seconds
+make fuzz-smoke        # standalone gcc driver, all 8 targets, ~seconds
 make fuzz-smoke-asan   # same under -fsanitize=address,undefined
 bash fuzz/libfuzzer.sh # Clang libFuzzer + ASan/UBSan (CI job "fuzz")
 ```

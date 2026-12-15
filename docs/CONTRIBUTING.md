@@ -5,13 +5,16 @@ Small phases, verified claims, honest reports.
 ## Build and test
 
 ```sh
-make              # por, tests/unit, tests/pkg — must be warning-free
-make test         # unit + package unit + integration + package E2E
+make              # por — must be warning-free
+make test         # unit + package unit + integration + package E2E + examples + ecosystem stdlib + fuzz smoke
 make test-asan    # same suites under Address/UB sanitizers (slower)
 ```
 
-Current counts (update this line when tests are added):
-**226 language unit + 149 package unit; 36 integration + 69 package E2E.**
+Current counts (update this line when tests are added; exact numbers live
+in `docs/STATUS.md`, the authoritative status document):
+**496 language unit + 195 package unit; 50 integration + 69 package E2E
++ 12 examples + 36 ecosystem checks + 4 native `por test` suites + 8 fuzz
+smoke targets.**
 
 CI runs every push on **Ubuntu** (including an ASan/UBSan job) and on
 **Windows (MSYS2 UCRT64)** — keep shell suites POSIX-first with
@@ -46,10 +49,15 @@ without a `src/portable.h` shim.
 ## Tests live where the risk is
 
 - `tests/unit.c` — lexer/parser/sema/bytecode-format internals.
-- `tests/pkg.c` — package primitives (sha256, semver, lockfile, resolver…).
+- `tests/pkg.c` — package primitives (sha256, semver, lockfile, resolver,
+  zip extraction hardening against hostile archives…).
 - `tests/integration.sh` — end-to-end CLI behavior on real files.
 - `tests/package.sh` — package workflows against a local mock registry
   (no network, no tokens).
+- `tests/stdlib.sh` — ecosystem modules, application framework, SDK
+  commands (run through the real `por` binary, including a GC-stress pass).
+- `tests/*_test.por` — native test programs executed by `por test tests`
+  (crypto, database, framework, system/async).
 - Every bug fix lands with a regression test that fails before the fix.
 
 ## Pull requests

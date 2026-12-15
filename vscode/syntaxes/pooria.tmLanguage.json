@@ -95,7 +95,7 @@
       "name": "storage.type.poria"
     },
     "prelude-functions": {
-      "match": "\\b(print|input|len|type_of|to_text|to_int|to_num)\\b(?=\\s*\\()",
+      "match": "\\b(print|input|len|type_of|to_text|to_int|to_num|assert)\\b(?=\\s*\\()",
       "name": "support.function.poria"
     },
     "function-calls": {

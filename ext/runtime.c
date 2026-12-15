@@ -72,10 +72,13 @@ const NativeEntry *native_table(int *count) {
 /* ================= errors =============================================== */
 
 void por_throw_msg(VM *vm, const char *kind, const char *fmt, ...) {
+  if (!kind) kind = "error";
+  if (!fmt) fmt = "";
   va_list ap, ap2;
   va_start(ap, fmt);
   va_copy(ap2, ap);
   int n = vsnprintf(NULL, 0, fmt, ap);
+  if (n < 0) n = 0;
   va_end(ap);
   char *msg = por_alloc((size_t)n + 1);
   vsnprintf(msg, (size_t)n + 1, fmt, ap2);
@@ -230,8 +233,12 @@ PorValue por_record_field(VM *vm, PorValue rec, const char *field, int *ok) {
 /* ================= GC rooting =========================================== */
 
 PorValue por_root(VM *vm, PorValue v) {
-  vm->tmp_roots[vm->n_tmp_roots] = v;
-  vm->n_tmp_roots++;
+  if (vm->n_tmp_roots >= POR_TMP_ROOTS_MAX) {
+    /* see root_push() in vm.c: never silently drop a root */
+    fprintf(stderr, "pooria: internal error: temporary root stack overflow\n");
+    exit(70);
+  }
+  vm->tmp_roots[vm->n_tmp_roots++] = v;
   return v;
 }
 void por_unroot(VM *vm, int n) {
@@ -615,6 +622,7 @@ void por_buf_write(PorBuf *b, const void *p, size_t n) {
 void por_buf_puts(PorBuf *b, const char *s) { if (s) por_buf_write(b, s, strlen(s)); }
 void por_buf_putc(PorBuf *b, char c) { por_buf_write(b, &c, 1); }
 void por_buf_printf(PorBuf *b, const char *fmt, ...) {
+  if (!fmt) return;
   va_list ap, ap2;
   va_start(ap, fmt);
   va_copy(ap2, ap);

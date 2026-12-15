@@ -1,6 +1,11 @@
 # POORIA — Final Engineering Audit
 
-**Status:** authoritative consolidated audit · **Date:** 2026-12-14 ·
+> **HISTORICAL RECORD (PR #12 batch, 2026-12-14).** Findings register
+> for that batch; superseded by `docs/REPAIR-2026-12-15.md` (current
+> fixes) and `docs/STATUS.md` (current authoritative status). Counts
+> quoted here are the 2026-12-14 runs.
+
+**Status:** consolidated audit for that batch · **Date:** 2026-12-14 ·
 **Updated:** PR #12 (Phase 3 runtime audit + fuzzing + CI) — current
 numbers live in `docs/STATUS.md`; this file is the findings register ·
 **Method:** fresh inspection of source, spec, docs, tests and CI at

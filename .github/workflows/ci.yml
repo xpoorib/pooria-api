@@ -48,7 +48,7 @@ jobs:
       # builds every target with -fsanitize=fuzzer,address,undefined and
       # runs a bounded number of iterations against the seed corpus;
       # any crash/hang/OOM fails the job (artifacts land in fuzz/crashes/)
-      - name: Build and run all seven targets
+      - name: Build and run all eight targets
         run: bash fuzz/libfuzzer.sh 20000
 
   macos:

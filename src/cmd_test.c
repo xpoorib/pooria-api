@@ -30,7 +30,7 @@ static void walk_dir(const char *dir, Vec *out) {
     if (e->d_name[0] == '.') continue;
     char *path = fs_join(dir, e->d_name);
     if (!path) continue;
-    if (fs_is_dir(path)) {
+    if (fs_is_dir_nofollow(path)) {
       walk_dir(path, out);
       free(path);
     } else if (has_suffix(path, "_test.por")) {

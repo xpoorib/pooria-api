@@ -27,7 +27,7 @@ application framework, SDK commands).
 | suite | result | command |
 |---|---|---|
 | language unit | **496 / 0 failures** | `make test` → `./tests/unit` |
-| package unit | **190 / 0 failures** | `./tests/pkg` |
+| package unit | **195 / 0 failures** | `./tests/pkg` |
 | integration | **50 / 50** | `bash tests/integration.sh` |
 | package-manager E2E | **69 / 69** | `bash tests/package.sh` |
 | examples gate | **12 / 12** | `bash tests/examples.sh` |
@@ -71,7 +71,7 @@ under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
 | Mbed TLS backend (`vendor/mbedtls` 3.6.2) | **tested** | hashes/HMAC/PBKDF2/AES-GCM/ChaCha20/CSPRNG/tokens; TLS client verify on by default |
 | async runtime | **tested** | cooperative tasks/channels/timers, cancellation; **not parallel threads** (documented) |
 | UI toolkit | **partial** | full widget tree + terminal renderer; **no windowed/graphical backend** |
-| package manager | **mostly complete** | manifest/semver/lockfile/SHA-256/offline/local+remote registries; 190+69 tests; remote-registry policy = approval-gated |
+| package manager | **mostly complete** | manifest/semver/lockfile/SHA-256/offline/local+remote registries; 195+69 tests; remote-registry policy = approval-gated |
 | `por` CLI: run/check/build/dis/repl/version/help/pkg | **tested** | integration + package suites |
 | `por test` | **tested** | recursive `*_test.por` discovery, per-file pass/fail with stage + timing, `--json`, `--verbose`; exit 0/1/2; integration suite |
 | `por fmt` | **tested** | AST printer, `#`-comments preserved, idempotent (`--check` = exit 1), syntax errors refuse (exit 2, file untouched); unit + integration suites |

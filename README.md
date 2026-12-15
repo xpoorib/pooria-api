@@ -130,7 +130,7 @@ Reference: **[docs/STDLIB.md](docs/STDLIB.md)** (all modules),
 | SDK commands | ✅ `por dev/serve/docs/doctor/db/lint/clean` (+ `add` alias) — docs/SDK.md |
 | CLI (`por`) + REPL | ✅ |
 | Package manager | ✅ `init/install/remove/update/list/search/info/verify/publish/validate`, lockfile, SHA-256 integrity, offline cache, local+remote registries |
-| Automated tests | ✅ 496 language unit + 190 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem checks + 4 native `por test` suites; 8-target fuzz smoke |
+| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem checks + 4 native `por test` suites; 8-target fuzz smoke |
 | Platforms | ✅ Linux (Ubuntu) + Windows (MSYS2 UCRT64/MinGW-w64) — both green in CI on every push; macOS expected (POSIX paths) but untested; MSVC not supported |
 | VS Code extension | ✅ syntax grammar, diagnostics, completion, hover, go-to-definition/references, snippets — 89 tests, own CI job |
 | Standalone LSP (`por lsp`), debugger | ❌ not yet (see ROADMAP.md) |

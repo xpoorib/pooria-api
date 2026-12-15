@@ -37,7 +37,8 @@ Register: `docs/REPAIR-2026-12-15.md`.
 ### Tests
 
 - `tests/pkg.c`: 149 → 172 hostile-archive battery, → 190 with fs-helper
-  and extra hostile ZIP cases.
+  and extra hostile ZIP cases, → 195 with the hyphenated-package import
+  mapping tests.
 - `tests/integration.sh`: 49 → 50 (symlink-loop discovery).
 - `tests/stdlib.sh`: 35 → 36 (native suite under GC stress).
 - `fuzz/`: new sandboxed `zipextract` target (8 targets total);

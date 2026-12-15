@@ -216,10 +216,10 @@ version (`POR_PBC_VERSION`).
 
 | Symptom | Cause / fix |
 |---|---|
-| `error: expected '.'` | every statement ends with a period, including the last line of a block. |
-| `error: cannot assign with '='` | POORIA has no `=`; use `let x be v.` or `set x to v.`. |
-| `module 'X' has no member 'y'` | check the name spelling; `por docs X` lists the public API. |
-| `undefined name 'foo'` inside a function | forward references to functions defined later work at top level, but a closure created before the definition needs the helper defined earlier. |
+| `error: expected '.' at end of statement` | every statement ends with a period, including the last line of a block. |
+| `error: unexpected '='; POORIA has no '=' operator` | use `let x be v.` to declare and `set x to v.` to change; `==` compares. |
+| `module 'X' has no member 'y'` | check the name spelling; `por docs lib` (or `docs/STDLIB.md`) lists the public API. |
+| `value of type Nil is not callable` | a top-level function is called before its declaration line has run; declarations are hoisted for *resolution* (spec §5.7) but the closure exists only once execution reaches it. Move the call below the function. |
 | `por: cannot read 'x'` | unknown command or missing file — run `por help`. |
 | `not available in this release` (exit 2) | honest stubs: `por lsp`, `por dbg`, `por pkg`. |
 | `make` warns about `python3` | install Python 3 (only used to re-embed `lib/*.por`). |

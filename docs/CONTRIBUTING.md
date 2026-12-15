@@ -12,7 +12,7 @@ make test-asan    # same suites under Address/UB sanitizers (slower)
 
 Current counts (update this line when tests are added; exact numbers live
 in `docs/STATUS.md`, the authoritative status document):
-**496 language unit + 190 package unit; 50 integration + 69 package E2E
+**496 language unit + 195 package unit; 50 integration + 69 package E2E
 + 12 examples + 36 ecosystem checks + 4 native `por test` suites + 8 fuzz
 smoke targets.**
 

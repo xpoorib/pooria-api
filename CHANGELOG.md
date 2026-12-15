@@ -1,0 +1,149 @@
+# Changelog
+
+All notable changes to POORIA. Versions follow the compiler version in
+`src/common.h` (`POR_VERSION`).
+
+## Unreleased — Ecosystem expansion (compiler 0.1.0)
+
+A large, additive expansion around the existing C11 compiler/VM. The
+language, its grammar and all existing tests are unchanged; every new
+capability lives in `ext/` (native extensions), `lib/` (POORIA stdlib
+modules) or `src/sdk.c` (SDK commands).
+
+### Native extension layer (`ext/`)
+
+- **Native API bridge** (`ext/pooria.h`, `ext/runtime.c`): typed argument
+  validation macros, GC rooting (`por_root`/`por_unroot`, root providers
+  `por_roots_add`), resource handles with closers
+  (`por_handle_new`/`por_handle_set_closer`), structured error throwing
+  (`por_throw_msg`), re-entrant C→POORIA calls, and a virtual-machine
+  suspension hook for the async scheduler.
+- **Runtime natives**: `json_encode`, `json_encode_pretty`, `json_decode`,
+  `url_encode`, `url_decode`, `error_make`, `error_kind`,
+  `error_message`.
+- **Filesystem** (`ext/fs_ext.c`): `fs_stat`, `fs_size`, `fs_mtime_ms`,
+  `fs_mkdir_all`, `fs_copy`, `fs_move`, `fs_remove_all` (symlink-safe
+  walk), `fs_list_info`, `path_join/dirname/basename/extension/stem/
+  is_abs/abs/normalize`, `fs_temp_dir`, `fs_home_dir`.
+- **Async** (`ext/async_ext.c`): cooperative task scheduler — tasks,
+  `await`, timers (`after`), bounded channels, cancellation, stats.
+- **Crypto** (`ext/crypto_ext.c`, Mbed TLS 3.6.2): SHA-1/256/512,
+  HMAC-SHA256/512, PBKDF2, AES-256-GCM, ChaCha20-Poly1305, CSPRNG,
+  constant-time compare, base64/hex, ECDSA/RSA sign/verify.
+- **Database** (`ext/db_backend.h`, `ext/db_sqlite.c`, `ext/db_ext.c`):
+  backend vtable + embedded SQLite 3.55.0 implementation; prepared
+  statements, transactions, migrations, introspection.
+- **Network** (`ext/net_ext.c`): TCP/UDP/DNS and TLS (Mbed TLS) with
+  timeouts; TLS verification on by default.
+- **Web** (`ext/web_ext.c`): HTTP/1.1 client (http/https, chunked,
+  redirect support in library code) and a `poll(2)`-based server engine
+  with keep-alive, limits and timeouts.
+- **Static server** (`ext/web_server.c`): dependency-free static file
+  server used by `por serve`.
+- **UI** (`ext/ui_ext.c`): widget tree (box, text, button, input, spacer,
+  progress, modals), focus/edit state, terminal grid renderer with box
+  drawing and optional ANSI.
+- **System** (`ext/sys_ext.c`): args, environment, platform/arch, hostname,
+  CPU count, process exec/spawn/wait with timeouts (fork+execvp, no shell).
+- **Build**: `Makefile` gains `EXT_SRC`, vendored backends (`POR_SQLITE`,
+  `POR_TLS`), `-Iext`, `-lpthread -lm`, ASan/UBSan flags including the
+  extension defines, and `tests/stdlib.sh` in `test`/`test-asan`.
+  Vendored: SQLite 3.55.0 (`vendor/sqlite`, Public Domain) and Mbed TLS
+  3.6.2 (`vendor/mbedtls`, Apache-2.0) with `ext/mbedtls_cfg/`.
+
+### Standard library (`lib/*.por`, embedded)
+
+New modules (all written in POORIA and compile-checked with `por check`):
+
+- `Crypto.por` — hashing, HMAC, password hashing, AEAD seal/open, tokens,
+  base64/hex, signatures.
+- `JSON.por` — encode/decode, `decode_or`, `is_valid`, URL/form codecs.
+- `Database.por` — connections, exec/query, prepared statements,
+  transactions, migrations, introspection.
+- `Network.por` — TCP/UDP/DNS/TLS wrappers with typed result records.
+- `Web.por` — client helpers, router with `:param` and `*` splat,
+  middleware chain, CORS/security/bearer middleware, cookie helpers
+  (`cookie(req, name, default)`), response builders, server loop helpers.
+- `System.por` — env, args, host info, child processes.
+- `Async.por` — spawn/await/channels/timers/all/first_done/stats.
+- `UI.por` — widget constructors, value get/set, focus, modals,
+  snapshot/render_to, event pumping and input editing.
+- `App.por` — **application framework**: config, app lifecycle, controllers
+  and contexts, middleware (json errors, security headers, request id,
+  logging, rate limiting, sessions, bearer auth), validation rules,
+  sessions with HMAC-signed cookies, password/token auth, ORM model
+  helpers with identifier validation, migrations, error→status mapping.
+
+### SDK CLI (`src/sdk.c`, `src/sdk.h`, wired in `src/cli.c`)
+
+- `por dev [entry] [--watch] [-- args...]` — run the project entry; rebuild
+  on change with `--watch`.
+- `por serve [dir] [--port N] [--host ADDR]` — static HTTP/1.1 server.
+- `por docs [paths...] [-o DIR] [--json]` — doc-comment extraction.
+- `por doctor` — toolchain + extension capability check.
+- `por db create|status|tables|query|exec|migrate` — SQLite CLI.
+- `por lint [paths...]` — style checks.
+- `por clean [--dist]` — remove build artifacts.
+- `por add` — alias of `por install` (manifest update + sync).
+- `por doc` — alias of `por docs`.
+- `por pkg`, `por dbg`, `por lsp` remain explicitly unavailable (exit 2).
+
+### Fixes discovered while building the ecosystem
+
+- `src/sema.c`: closures capturing a local reassigned after capture
+  (upvalue cell stamping) — bindings now track references collected at
+  scope pop so captured variables become cells reliably.
+- `ext/web_ext.c`: the request parser dropped the **last header** before
+  the terminating blank line (the CR search range excluded the final
+  CR), so a `Content-Length` sent last lost the body; fixed range.
+  Also: POST body ordering fixes in map construction (argument
+  evaluation order), handler errors now pass through middleware
+  post-processing (`Web.run_chain` catches at the chain end).
+- `ext/db_ext.c`: use-after-free in `Database.migrate` duplicate-version
+  error path (`items[i].version` read after `free(items)`).
+- `lib/Web.por`: `as_response` now emits JSON for `List` handler results
+  (previously `to_text`).
+- `lib/Database.por`, `lib/Network.por`: fixed to pass `por check`
+  (typed indexing casts, `db_exec` 3-arg calls, `set ... to ...`).
+- `src/pkgman.c`: `por init` template now uses `#` comments (valid POORIA).
+- `lib/Crypto.por`, `lib/Web.por`, `lib/App.por`: line-length/whitespace
+  cleanup so `por lint` passes on `lib/` and `src/`.
+- `lib/Async.por`: `first_done` spun forever when called from the main
+  state (it relied on `yield_now`, which is a no-op outside a task, so
+  sleeping tasks never progressed); it now pumps the scheduler with
+  `step()` and returns -1 when all remaining tasks are deadlocked.
+- `ext/async_ext.c`: `Async.step()` returned a Bool although declared
+  `as Int` (now returns 1/0); `Async.after` returned 0 for every timer
+  (now an incrementing timer id); a failing task printed a spurious
+  "uncaught error" trace to stderr even though its error is captured and
+  re-raised on `await` (task slices now run with tracing suppressed).
+- `ext/crypto_ext.c`: `crypto_random_int` was registered with arity 3
+  while `Crypto.random_int` declares and calls it with 2 arguments, so
+  every call raised an arity fault. Arity is now 2.
+
+### Tests
+
+- `tests/stdlib.sh` (35 checks): Async, Crypto, JSON, Database, Network
+  loopback (two processes), Web server+client loopback (two processes),
+  UI, System, App framework end-to-end, `por doctor`, `por docs`,
+  `por lint`, `por db` CLI, `por serve`, `por init`+`por dev`, and the
+  `por test tests` run of the POORIA-level suites below.
+- Native POORIA test suites (`por test tests`): `tests/crypto_test.por`,
+  `tests/database_test.por` (incl. rollback, constraint errors,
+  migrations), `tests/framework_test.por` (validation rules, tokens,
+  signed session cookies, middleware end-to-end via `App.app_handle`,
+  ORM model helpers, identifier validation), `tests/system_async_test.por`
+  (System exec/env, Async channels/timers/cancellation/first_done,
+  JSON/Web routing/matching/cookies).
+- Existing suites: unit 496, pkg 149, integration 49, package 69,
+  examples 12 (`examples/framework_api.por` added), fuzz-smoke 7
+  targets — all green before and after.
+- `make test-asan` covers the new extension code under ASan/UBSan with
+  leak detection.
+
+### Documentation
+
+- `docs/STDLIB.md` — API reference for the new modules and build options.
+- `docs/FRAMEWORK.md` — application framework guide and limitations.
+- `docs/SDK.md` — SDK command reference.
+- README/ROADMAP updated to reflect the new components and honest status.

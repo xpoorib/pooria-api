@@ -1,0 +1,214 @@
+{
+  "name": "pooria-language-support",
+  "displayName": "POORIA Language Support",
+  "description": "Syntax highlighting, IntelliSense, diagnostics, navigation, formatting and compiler integration for the POORIA programming language.",
+  "version": "0.1.0",
+  "publisher": "pooria",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xpoorib/pooria-language.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/xpoorib/pooria-language/issues"
+  },
+  "homepage": "https://github.com/xpoorib/pooria-language/blob/main/vscode/README.md",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "keywords": [
+    "pooria",
+    "por",
+    "language",
+    "compiler",
+    "lsp"
+  ],
+  "activationEvents": [
+    "onLanguage:pooria"
+  ],
+  "main": "./out/client/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "pooria",
+        "aliases": [
+          "POORIA",
+          "pooria"
+        ],
+        "extensions": [
+          ".por"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "pooria",
+        "scopeName": "source.poria",
+        "path": "./syntaxes/pooria.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "pooria",
+        "path": "./snippets/pooria.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "pooria.runFile",
+        "title": "POORIA: Run Current File"
+      },
+      {
+        "command": "pooria.checkFile",
+        "title": "POORIA: Check Current File"
+      },
+      {
+        "command": "pooria.buildFile",
+        "title": "POORIA: Build Current File (.pbc)"
+      },
+      {
+        "command": "pooria.disassembleFile",
+        "title": "POORIA: Disassemble Current File"
+      },
+      {
+        "command": "pooria.selectCompiler",
+        "title": "POORIA: Select Compiler Executable"
+      },
+      {
+        "command": "pooria.newProject",
+        "title": "POORIA: Create New Project"
+      },
+      {
+        "command": "pooria.openDocumentation",
+        "title": "POORIA: Open Language Documentation"
+      },
+      {
+        "command": "pooria.restartServer",
+        "title": "POORIA: Restart Language Server"
+      },
+      {
+        "command": "pooria.showOutput",
+        "title": "POORIA: Show Output Channel"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "pooria.runFile",
+          "when": "resourceLangId == pooria",
+          "group": "pooria@1"
+        },
+        {
+          "command": "pooria.checkFile",
+          "when": "resourceLangId == pooria",
+          "group": "pooria@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pooria.runFile",
+          "when": "resourceLangId == pooria"
+        },
+        {
+          "command": "pooria.checkFile",
+          "when": "resourceLangId == pooria"
+        },
+        {
+          "command": "pooria.buildFile",
+          "when": "resourceLangId == pooria"
+        },
+        {
+          "command": "pooria.disassembleFile",
+          "when": "resourceLangId == pooria"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "POORIA",
+      "properties": {
+        "pooria.compiler.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Absolute path to the `por` compiler executable. Leave empty to discover it from the workspace root and then `PATH`."
+        },
+        "pooria.check.onSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run `por check` when a .por file is saved."
+        },
+        "pooria.check.onType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run `por check` while typing (debounced). Diagnostics always come from the real compiler."
+        },
+        "pooria.check.debounceMs": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 200,
+          "description": "Debounce for on-type checking, in milliseconds."
+        },
+        "pooria.check.timeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "minimum": 1000,
+          "description": "Compiler invocation timeout, in milliseconds."
+        },
+        "pooria.format.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the POORIA document formatter."
+        },
+        "pooria.format.indentSize": {
+          "type": "number",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Indent size used by the POORIA formatter (spec examples use 2)."
+        },
+        "pooria.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Traces the communication between VS Code and the POORIA language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run gen:stdlib && npm run compile",
+    "gen:stdlib": "npm run compile:shared && node scripts/gen-stdlib.mjs",
+    "compile:shared": "tsc -p tsconfig.shared.json",
+    "compile": "tsc -p tsconfig.json",
+    "watch": "tsc -watch -p tsconfig.json",
+    "pretest": "npm run gen:stdlib && npm run compile",
+    "test": "mocha \"out/test/**/*.test.js\" --timeout 20000",
+    "package": "npx @vscode/vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "mocha": "^10.8.2",
+    "typescript": "^5.6.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.1.0"
+  }
+}

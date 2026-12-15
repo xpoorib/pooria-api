@@ -1,0 +1,52 @@
+name: Registry sync (template)
+
+# TEMPLATE — copy this file into the registry repository
+# (e.g. xpoorib/pooria-packages) and adjust the paths.
+#
+# What it does here, honestly:
+#   * validates registry documents that exist in THIS repository
+#     (registry/**: index.json, package.json, versions.json);
+#   * the actual "publish the registry" step depends on where the
+#     registry lives and what permissions that repository grants, so it
+#     is left as an explicit, commented TODO rather than a step that
+#     pretends to succeed.
+#
+# No secrets are configured by this workflow. If your registry lives in
+# another repository, use a fine-grained deploy key or GitHub App token
+# stored as a repository secret in THAT repository — never in this one.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate only; do not push anything'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate registry documents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (for ./por validate)
+        run: make
+
+      - name: Validate registry/**
+        run: |
+          if [ -d registry ]; then
+            ./por validate registry
+          else
+            echo "No registry/ directory found."
+            echo "Copy this template into the registry repository and put"
+            echo "index.json + packages/<name>/{package,versions}.json there."
+          fi
+
+      # TODO(registry owner): add the sync step for your setup, e.g.
+      #   - rsync registry/ to the branch that serves raw.githubusercontent.com
+      #   - or run: gh api ... to commit the generated index
+      # Keep `if: ${{ !inputs.dry_run }}` on any pushing step so the
+      # default run only validates.

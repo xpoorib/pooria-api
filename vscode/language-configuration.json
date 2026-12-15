@@ -1,0 +1,70 @@
+{
+  "comments": {
+    "lineComment": "#"
+  },
+  "brackets": [
+    [
+      "(",
+      ")"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "{",
+      "}"
+    ]
+  ],
+  "autoClosingPairs": [
+    {
+      "open": "(",
+      "close": ")"
+    },
+    {
+      "open": "[",
+      "close": "]"
+    },
+    {
+      "open": "{",
+      "close": "}"
+    },
+    {
+      "open": "\"",
+      "close": "\"",
+      "notIn": [
+        "string"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    [
+      "(",
+      ")"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "{",
+      "}"
+    ],
+    [
+      "\"",
+      "\""
+    ]
+  ],
+  "folding": {
+    "markers": {
+      "start": "^\\s*#\\s*region\\b",
+      "end": "^\\s*#\\s*endregion\\b"
+    }
+  },
+  "wordPattern": "([A-Za-z_][A-Za-z0-9_]*)",
+  "indentationRules": {
+    "increaseIndentPattern": "(^\\s*function\\b[^.#]*$)|(^\\s*attempt\\s*$)|(\\bthen\\s*$)|(\\bdo\\s*$)|(^\\s*else\\s*$)|(^\\s*rescue\\b[^#]*$)|(^\\s*type\\s+[A-Za-z_][A-Za-z0-9_]*\\s*\\{\\s*$)",
+    "decreaseIndentPattern": "^\\s*(end|else|rescue)\\b"
+  },
+  "wordSeparators": "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?"
+}

@@ -1,0 +1,21 @@
+por
+tests/unit
+src/stdlib_gen.c
+*.o
+*.pbc
+!fuzz/corpus/pbc/*.pbc
+vscode/node_modules/
+vscode/out/
+vscode/*.vsix
+tests/pkg
+bench/.target.por
+
+# fuzzing
+fuzz/pfuzz
+fuzz/pfuzz-asan
+fuzz/build/
+fuzz/.current
+fuzz/.log.*
+
+# build outputs (mbedtls objects + archive)
+build/

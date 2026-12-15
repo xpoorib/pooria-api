@@ -1,0 +1,17 @@
+.gitignore
+.vscode/**
+src/**
+test/**
+scripts/**
+tsconfig*.json
+out/test/**
+out/**/*.map
+node_modules/@types/**
+node_modules/mocha/**
+node_modules/typescript/**
+node_modules/@vscode/**
+node_modules/vscode-oniguruma/**
+node_modules/vscode-textmate/**
+**/*.tsbuildinfo
+**/.DS_Store
+*.vsix

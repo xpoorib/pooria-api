@@ -81,13 +81,23 @@ jobs:
       # failures through ::error:: annotations instead
       - name: Build
         run: |
-          make > build.out 2>&1 || { tail -60 build.out | sed 's/^/::error::mac-build: /'; exit 1; }
+          make > build.out 2>&1 || {
+            grep -nE "error:|Error [0-9]|undefined reference|No such file|fatal" build.out \
+              | tail -25 | sed 's/^/::error::mac-build: /';
+            tail -15 build.out | sed 's/^/::error::mac-build-tail: /';
+            exit 1;
+          }
 
       # includes fuzz-smoke (the harness skips `timeout` on stock macOS;
       # the driver's per-input alarm still bounds hangs)
       - name: Tests (incl. fuzz smoke)
         run: |
-          make test > test.out 2>&1 || { tail -80 test.out | sed 's/^/::error::mac-test: /'; exit 1; }
+          make test > test.out 2>&1 || {
+            grep -nE "FAIL|error:|Error [0-9]|undefined reference|No such file" test.out \
+              | tail -25 | sed 's/^/::error::mac-test: /';
+            tail -20 test.out | sed 's/^/::error::mac-test-tail: /';
+            exit 1;
+          }
 
   asan:
     name: ASan/UBSan + leak detection (Ubuntu)
@@ -129,7 +139,12 @@ jobs:
 
       - name: Build
         run: |
-          make PYTHON=python por tests/unit tests/pkg > build.out 2>&1 || { tail -60 build.out | sed 's/^/::error::win-build: /'; exit 1; }
+          make PYTHON=python por tests/unit tests/pkg > build.out 2>&1 || {
+            grep -nE "error:|Error [0-9]|undefined reference|No such file|fatal" build.out \
+              | tail -25 | sed 's/^/::error::win-build: /';
+            tail -15 build.out | sed 's/^/::error::win-build-tail: /';
+            exit 1;
+          }
 
       # split per suite so a Windows-only failure names itself
       - name: Diagnostics

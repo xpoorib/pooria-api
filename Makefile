@@ -200,3 +200,4 @@ clean:
 # Build directory cleanup (objects for vendored backends)
 distclean: clean
 	rm -rf build
+	rm -f vendor/sqlite/sqlite3.o

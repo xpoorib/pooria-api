@@ -187,6 +187,17 @@ int fuzz_execute(const char *target, const uint8_t *data, size_t size) {
 
 /* ---- libFuzzer entry (built only with -DFUZZ_LIBFUZZER) --------------- */
 #ifdef FUZZ_LIBFUZZER
+#include "vm.h"
+/* This build links only CORE+PKG (compiler front end, JSON, zip) — no
+ * ext/*.c — but src/vm.c depends on three runtime.c symbols
+ * (por_runtime_init, por_runtime_vm_init, native_find). The fuzz targets
+ * never resolve or execute extension natives, so an empty runtime and a
+ * registry that always misses satisfy the link; the Makefile's
+ * fuzz/pfuzz (smoke) build links the real ext/runtime.c instead. */
+void por_runtime_init(void) {}
+void por_runtime_vm_init(VM *vm) { (void)vm; }
+const NativeEntry *native_find(const char *name) { (void)name; return NULL; }
+
 #ifndef FUZZ_TARGET
 #error "build with -DFUZZ_TARGET=\\\"<name>\\\""
 #endif

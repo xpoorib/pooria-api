@@ -207,8 +207,8 @@ get_check "health" "$A/api/health" 200 '"ok":true' '"status":"up"'
 get_check "version" "$A/api/version" 200 '"language":"pooria"' '"version":"0.1.0"'
 modules_body=$(curl -s "$A/api/modules")
 modules_n=$(printf '%s' "$modules_body" | grep -o '"source":"lib/' | wc -l)
-if [ "$modules_n" = 15 ]; then pass=$((pass+1)); else
-  echo "FAIL modules: $modules_n modules, want 15"; fail=$((fail+1)); fi
+if [ "$modules_n" = 16 ]; then pass=$((pass+1)); else
+  echo "FAIL modules: $modules_n modules, want 16"; fail=$((fail+1)); fi
 case "$modules_body" in
   *'"signature":"function status_of'*'"name":"status_of"'*) pass=$((pass+1)) ;;
   *) echo "FAIL modules: missing App.status_of entry"; fail=$((fail+1)) ;;

@@ -125,6 +125,8 @@ Types: `DbResult { changes as Int, last_id as Int }`,
 
 Error kind: `"db"`; the message is the engine's error text.
 
+See also §10 `PooriaDB` — the independent, non-SQLite engine module.
+
 ## 4. `Network`
 
 Sockets with timeouts (no blocking forever). Handles are `Int`.
@@ -348,24 +350,55 @@ See `docs/FRAMEWORK.md` for the guide; the module reference lists:
   `migration_status`.
 - **Helpers**: `decode_body`, `bool_text`, `has_text_key`.
 
-## 10. Build-time options
+## 10. `PooriaDB` (experimental)
+
+Bindings for the standalone PooriaDB engine (own storage, WAL and SQL
+executor — **not SQLite**). Full reference, build options, handle/GC/
+concurrency semantics and the honest limitations live in
+[docs/POORIADB.md](POORIADB.md); this section is the function index.
+
+| Function | Signature | Notes |
+|---|---|---|
+| `open` | `(path: Text) -> Int` | plain file path; creates if missing; `db` on failure (incl. busy) |
+| `close` | `(handle: Int) -> Void` | checkpoint + release lock; `fault` on stale/double close |
+| `execute` | `(handle, sql: Text, params: List[Any]) -> Map` | one or more statements, no rows; returns `{"ok": true}` |
+| `execute_simple` | `(handle, sql: Text) -> Map` | without parameters |
+| `query` | `(handle, sql: Text, params: List[Any]) -> List[Map]` | exactly one statement; rows keyed by column name |
+| `query_simple` | `(handle, sql: Text) -> List[Map]` | without parameters |
+| `begin` / `commit` / `rollback` | `(handle) -> Void` | explicit transactions (SQL `BEGIN`/`COMMIT`/`ROLLBACK`) |
+| `version` | `() -> Text` | engine version; probe that the extension is built in |
+
+Native declarations: `pdb_open`, `pdb_close`, `pdb_exec`, `pdb_query`,
+`pdb_version` (registered only when `POR_POORIADB=1`). Error kinds:
+`db` (engine) and `fault` (handles/arguments). `?` parameters bind
+nil/bool/int/num/text positionally.
+
+**Not API-compatible with `Database`**: no prepared statements, no
+`DbResult`/rowid reporting, no DSN forms or `:memory:`, strict column
+types, one connection per file. `Database` (SQLite) is unchanged.
+
+## 11. Build-time options
 
 | Make variable | Default | Effect |
 |---|---|---|
 | `POR_SQLITE` | `1` | Build the embedded SQLite backend (`-DPOR_EXT_SQLITE`). `0` drops `libsqlite3`; `Database` and `por db` raise/exit with a clear message. |
 | `POR_TLS` | `1` | Build Mbed TLS (`-DPOR_EXT_TLS`); `0` drops TLS from `Crypto`/`Network`/`Web` (http only). |
+| `POR_POORIADB` | `1` (POSIX), `0` (Windows) | Build the vendored PooriaDB engine + `ext/pooriadb_ext.c` (`-DPOR_EXT_POORIADB`); `0` drops the `PooriaDB` natives (module skips its tests). Requires `make clean` when toggled. |
 
 The filesystem extension is always built (`-DPOR_EXT_FS`); the compiler
 core's own `Files` natives remain available regardless.
 
-## 11. Vendored dependencies
+## 12. Vendored dependencies
 
 | Library | Version | License | Location |
 |---|---|---|---|
 | SQLite | 3.55.0 (amalgamation) | Public Domain | `vendor/sqlite/` |
 | Mbed TLS | 3.6.2 | Apache-2.0 | `vendor/mbedtls/` |
+| PooriaDB | 0.1.0 (engine @ `d0640e6`, one local fix) | see upstream | `vendor/pooriadb/` |
 
-Neither is modified except Mbed TLS's configuration header
+Mbed TLS is not modified except its configuration header
 (`ext/mbedtls_cfg/mbedtls_config.h`), which enables exactly the cipher
 suites, hashes, AEAD modes and key exchanges the `Crypto`/`Network`/`Web`
-modules expose.
+modules expose. The PooriaDB snapshot carries one marked local fix in
+`schema.c` (primary-key state on catalog load) — see
+`vendor/pooriadb/README.md` and [POORIADB.md](POORIADB.md).

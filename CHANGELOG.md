@@ -3,6 +3,31 @@
 All notable changes to POORIA. Versions follow the compiler version in
 `src/common.h` (`POR_VERSION`).
 
+## Unreleased — PooriaDB engine module (2026-12-15)
+
+Official support for the standalone PooriaDB engine, added alongside
+the SQLite `Database` module (which is unchanged) — docs/POORIADB.md:
+
+- vendored engine (`vendor/pooriadb/`, pinned `xpoorib/pooria-db@d0640e6`,
+  built offline into `build/libpooriadb.a`; POSIX-only, `POR_POORIADB`
+  opt-out, off by default on Windows) with one marked local fix
+  (`schema.c`: restore primary-key state on catalog load — without it a
+  reopen/rollback silently accepted duplicate keys).
+- native addon `ext/pooriadb_ext.c` (handle slot 22, shutdown closer,
+  `db`/`fault` error kinds, rooted row conversion) registered as
+  `por_ext_pooriadb_register(POR_EXT_ABI)`; `lib/PooriaDB.por` exposes
+  `open/close/execute/query` (+ `begin/commit/rollback`, `version`)
+  with positional `?` parameters.
+- tests `tests/pooriadb_test.por` (create/insert/read, injection as
+  data, multi-statement, commit/rollback/abort, bulk rows, BUSY,
+  reopen + primary-key regression, stale handles; auto GC-stress pass)
+  and guards `tests/pooriadb.sh` (no sqlite in the engine, doctor,
+  suite); CI: guard step, `pooriadb-opt-out` job, 16-module VS Code
+  catalog sync.
+- honest limitations documented: experimental, statements not reusable
+  (re-parsed per call), not API-compatible with `Database`, SQL subset
+  quirks (strict column types, no `AS`, aggregate column name `""`).
+
 ## Unreleased — POORIA Language API (2026-12-15)
 
 A REST API dedicated to the language, in `api/` (docs/API-SERVICE.md):

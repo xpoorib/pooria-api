@@ -784,6 +784,9 @@ void por_runtime_init(void) {
 #ifdef POR_EXT_SQLITE
   { extern int por_ext_db_register(int); por_ext_db_register(POR_EXT_ABI); }
 #endif
+#ifdef POR_EXT_POORIADB
+  { extern int por_ext_pooriadb_register(int); por_ext_pooriadb_register(POR_EXT_ABI); }
+#endif
 #ifdef POR_EXT_TLS
   { extern int por_ext_crypto_register(int); por_ext_crypto_register(POR_EXT_ABI); }
 #endif

@@ -33,7 +33,8 @@ application framework, SDK commands).
 | examples gate | **12 / 12** | `bash tests/examples.sh` |
 | ecosystem stdlib/framework/SDK | **36 / 36** | `bash tests/stdlib.sh` |
 | language API (api/) | **41 / 41** | `bash tests/api.sh` |
-| native `por test` suites | **4 files / 0 failed** | `por test tests` (crypto, database, framework, system_async) |
+| native `por test` suites | **5 files / 0 failed** | `por test tests` (crypto, database, framework, pooriadb, system_async) |
+| PooriaDB guards | **passed** (engine SQLite-free, backend registered, suite green) | `bash tests/pooriadb.sh` |
 | fuzz smoke | **8 targets × 3000 iters** (default seed) | `make fuzz-smoke` (in `make test`, POSIX) |
 | ASan/UBSan + leaks | **0 findings** over all of the above + ASan fuzz smoke | `make test-asan` |
 | VS Code extension | **89 passing** | `cd vscode && npm test` |
@@ -65,7 +66,8 @@ under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
 | VM execution | **tested** | overflow/div-zero/bounds/stack faults graceful; cycle-safe printing (depth 64) |
 | garbage collector | **tested** | **fixed 2026-12-14**: previously never freed (G-1); now iterative mark + exact accounting; long-run probe 30M allocs under 400 MB passes |
 | stdlib core (Math/Strings/Collections/IO/Files/Time) | **tested** | spec §12 tests; `lib/*.por` |
-| ecosystem stdlib (Crypto/JSON/Database/Network/Web/System/Async/UI) | **tested** | `lib/*.por` + `ext/*.c`; 36 ecosystem checks + 4 `por test` suites; docs/STDLIB.md |
+| ecosystem stdlib (Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI) | **tested** | `lib/*.por` + `ext/*.c`; 36 ecosystem checks + 5 `por test` suites; docs/STDLIB.md, docs/POORIADB.md |
+| PooriaDB engine (`vendor/pooriadb` + `ext/pooriadb_ext.c`) | **tested** | vendored engine (pinned `d0640e6`, one local schema.c fix), handle slot 22 + shutdown closer, `fault`/`db` kinds, BUSY/reopen/rollback/pk regressions; ASan clean; CI `pooriadb-opt-out` job |
 | native extension layer (`ext/pooria.h`) | **tested** | handle table, GC rooting, arg validation, error throwing, suspension hook; ASan/UBSan clean |
 | app framework (`lib/App.por`) | **tested** | router/controllers/middleware/validation/sessions/auth/ORM/migrations; docs/FRAMEWORK.md; **library-level, not a compiler dependency** |
 | SQLite backend (`vendor/sqlite` 3.55.0) | **tested** | prepared statements, transactions, migrations, introspection |

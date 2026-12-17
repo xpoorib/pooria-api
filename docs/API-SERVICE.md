@@ -67,7 +67,7 @@ disabled). `204` (delete) has an empty body. The framework's hardcoded
 |---|---|---|---|---|
 | GET | `/api/health` | – | 200 `{status:"up"}` | – |
 | GET | `/api/version` | – | 200 `{language, version, api}` | – |
-| GET | `/api/modules` | – | 200 `[{name, source, functions:[{name, signature}]}]` (15 modules) | 501 |
+| GET | `/api/modules` | – | 200 `[{name, source, functions:[{name, signature}]}]` (16 modules) | 501 |
 | GET | `/api/programs` | – | 200 `[program…]` ordered by id | – |
 | POST | `/api/programs` | `{name, source}` | 201 `program` | 400/422 |
 | GET | `/api/programs/:id` | – | 200 `program` | 400/404 |

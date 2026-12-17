@@ -26,6 +26,12 @@ jobs:
       - name: Package-manager end-to-end (mock registry, no network)
         run: bash tests/package.sh
 
+      # the PooriaDB engine is vendored (no network) and SQLite-free;
+      # guards + dedicated module suite (tests/pooriadb_test.por also
+      # runs inside `make test` above, incl. the POR_GC_STRESS=1 pass)
+      - name: PooriaDB guards (SQLite independence + module suite)
+        run: bash tests/pooriadb.sh
+
   clang:
     name: build + test (Ubuntu, Clang)
     runs-on: ubuntu-latest
@@ -38,6 +44,20 @@ jobs:
       # includes fuzz-smoke (built with Clang here)
       - name: Tests (incl. fuzz smoke)
         run: make CC=clang test
+
+  pooriadb-opt-out:
+    # POR_POORIADB=0 must still build and pass every suite that does
+    # not need the engine (tests/pooriadb_test.por skips itself)
+    name: PooriaDB=0 minimal build (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build without the PooriaDB engine
+        run: make clean && make POR_POORIADB=0
+
+      - name: Tests (pooriadb suite skips itself)
+        run: ./por test tests
 
   fuzz:
     name: libFuzzer smoke (Clang, ASan/UBSan)

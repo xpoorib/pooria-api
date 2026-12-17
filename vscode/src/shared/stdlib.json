@@ -5834,6 +5834,231 @@
       "doc": "Network module: TCP, UDP, DNS and TLS sockets.\n\nEvery socket is an Int handle. Operations take timeouts in milliseconds\nand return explicit timeout results instead of hanging. TLS is Mbed TLS\n3.6.2 with certificate verification ON by default (CA bundle from\nSSL_CERT_FILE / SSL_CERT_DIR or the system paths); pass verify = false\nonly for local development, never in production.\n\nError kinds: \"net\" (socket/system), \"tls\" (handshake/verification),\n\"dns\" (resolution), \"fault\" (bad handles/arguments)."
     },
     {
+      "name": "PooriaDB",
+      "bundled": "lib/PooriaDB.por",
+      "symbols": [
+        {
+          "name": "pdb_open",
+          "kind": "native",
+          "detail": "native pdb_open(path as Text) as Int",
+          "params": [
+            {
+              "name": "path",
+              "type": "Text"
+            }
+          ],
+          "ret": "Int"
+        },
+        {
+          "name": "pdb_close",
+          "kind": "native",
+          "detail": "native pdb_close(conn as Int) as Void",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            }
+          ],
+          "ret": "Void"
+        },
+        {
+          "name": "pdb_exec",
+          "kind": "native",
+          "detail": "native pdb_exec(conn as Int, sql as Text, params as List[Any]) as Map[Any,Any]",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            },
+            {
+              "name": "params",
+              "type": "List[Any]"
+            }
+          ],
+          "ret": "Map[Any,Any]"
+        },
+        {
+          "name": "pdb_query",
+          "kind": "native",
+          "detail": "native pdb_query(conn as Int, sql as Text, params as List[Any]) as List[Any]",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            },
+            {
+              "name": "params",
+              "type": "List[Any]"
+            }
+          ],
+          "ret": "List[Any]"
+        },
+        {
+          "name": "pdb_version",
+          "kind": "native",
+          "detail": "native pdb_version() as Text",
+          "params": [],
+          "ret": "Text"
+        },
+        {
+          "name": "open",
+          "kind": "function",
+          "detail": "function open(path as Text) as Int",
+          "doc": "Open (creating if missing) the PooriaDB file at `path`. Raises \"db\"\nwhen the file cannot be opened (including PDB_ERR_BUSY when another\nhandle already holds it) and \"fault\" for a bad path type.",
+          "params": [
+            {
+              "name": "path",
+              "type": "Text"
+            }
+          ],
+          "ret": "Int"
+        },
+        {
+          "name": "close",
+          "kind": "function",
+          "detail": "function close(conn as Int) as Void",
+          "doc": "Flush, checkpoint and close `conn`, releasing its file lock. Raises\n\"fault\" if the handle is already closed; a double close is an error.",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            }
+          ],
+          "ret": "Void"
+        },
+        {
+          "name": "version",
+          "kind": "function",
+          "detail": "function version() as Text",
+          "doc": "Engine version string (e.g. \"0.1.0\") — also a cheap way to probe that\nthis build includes the PooriaDB extension.",
+          "params": [],
+          "ret": "Text"
+        },
+        {
+          "name": "execute",
+          "kind": "function",
+          "detail": "function execute(conn as Int, sql as Text, params as List[Any]) as Map[Any,Any]",
+          "doc": "Execute one or more statements (no row results). `params` binds to the\n`?` placeholders — nil, Bool, Int, Num and Text bind; anything else\nraises \"fault\". Multi-statement text is allowed, with the same params\nbound to each statement. Returns {\"ok\": true}; engine errors raise \"db\"\n(inside an explicit transaction a failed statement also aborts it).\nRows are discarded — use query() for SELECT.",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            },
+            {
+              "name": "params",
+              "type": "List[Any]"
+            }
+          ],
+          "ret": "Map[Any,Any]"
+        },
+        {
+          "name": "execute_simple",
+          "kind": "function",
+          "detail": "function execute_simple(conn as Int, sql as Text) as Map[Any,Any]",
+          "doc": "Execute without parameters.",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            }
+          ],
+          "ret": "Map[Any,Any]"
+        },
+        {
+          "name": "query",
+          "kind": "function",
+          "detail": "function query(conn as Int, sql as Text, params as List[Any]) as List[Any]",
+          "doc": "Run exactly one statement and return its rows as List[Map] keyed by\ncolumn name. INSERT/UPDATE/DELETE via query() report {\"kind\": ...} as a\nsingle row. Errors raise \"db\" / \"fault\" as with execute.",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            },
+            {
+              "name": "params",
+              "type": "List[Any]"
+            }
+          ],
+          "ret": "List[Any]"
+        },
+        {
+          "name": "query_simple",
+          "kind": "function",
+          "detail": "function query_simple(conn as Int, sql as Text) as List[Any]",
+          "doc": "Run a single statement without parameters.",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            },
+            {
+              "name": "sql",
+              "type": "Text"
+            }
+          ],
+          "ret": "List[Any]"
+        },
+        {
+          "name": "begin",
+          "kind": "function",
+          "detail": "function begin(conn as Int) as Void",
+          "doc": "Explicit transaction via SQL. A failed statement inside an open\ntransaction aborts it (the engine rolls back automatically).",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            }
+          ],
+          "ret": "Void"
+        },
+        {
+          "name": "commit",
+          "kind": "function",
+          "detail": "function commit(conn as Int) as Void",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            }
+          ],
+          "ret": "Void"
+        },
+        {
+          "name": "rollback",
+          "kind": "function",
+          "detail": "function rollback(conn as Int) as Void",
+          "params": [
+            {
+              "name": "conn",
+              "type": "Int"
+            }
+          ],
+          "ret": "Void"
+        }
+      ],
+      "doc": "PooriaDB — POORIA bindings for the standalone PooriaDB engine\n(experimental). Storage is the vendored PooriaDB engine itself\n(vendor/pooriadb) — no SQLite involved.\n\nIMPORTANT LIMITATIONS (details in docs/POORIADB.md):\n  * EXPERIMENTAL: the API may change; error kinds are \"db\" (engine\n    errors) and \"fault\" (bad handles/arguments).\n  * Statements are NOT reusable prepared statements: every execute/query\n    parses and binds the SQL from scratch (no prepare/step/reset API).\n  * NOT API-compatible with the Database module (SQLite): execute\n    returns a simple result map, there is no rowid/changes report, no\n    DSN forms (plain file paths only) and no in-memory mode.\n  * One process may hold a connection per file (exclusive advisory\n    lock); the engine needs POSIX (no Windows build by default).\n\nImport: use PooriaDB.\n---- engine internals (registered by ext/pooriadb_ext.c when built) --------"
+    },
+    {
       "name": "Strings",
       "bundled": "lib/Strings.por",
       "symbols": [

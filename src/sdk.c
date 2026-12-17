@@ -485,6 +485,7 @@ int sdk_doctor(int argc, char **argv) {
   struct { const char *label; const char *n1; const char *n2; } caps[] = {
     {"filesystem", "fs_stat", "fs_size"},
     {"database (sqlite)", "db_open", "db_query"},
+    {"database (pooriadb)", "pdb_open", "pdb_query"},
     {"crypto (mbedtls)", "crypto_sha256", "crypto_aes_gcm_encrypt"},
     {"networking", "net_tcp_connect", "net_tcp_listen"},
     {"tls", "net_tls_connect", "net_tls_info"},

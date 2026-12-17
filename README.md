@@ -75,6 +75,7 @@ binary ships these POORIA modules (`lib/*.por`, embedded at build time):
 use Crypto.     # SHA-256/512, HMAC, PBKDF2, AES-GCM, ChaCha20, tokens  (Mbed TLS)
 use JSON.       # strict JSON codec + URL/form encoding
 use Database.   # SQLite: exec/query, prepared statements, transactions, migrations
+use PooriaDB.   # standalone PooriaDB engine (experimental; docs/POORIADB.md)
 use Network.    # TCP/UDP/DNS/TLS sockets with timeouts
 use Web.        # HTTP/1.1 client + poll(2) server, router, middleware, cookies
 use System.     # env, args, host info, child processes (no shell)
@@ -125,13 +126,13 @@ Reference: **[docs/STDLIB.md](docs/STDLIB.md)** (all modules),
 | `.pbc` file format | ✅ CRC32-protected, verified on load |
 | Custom VM | ✅ frames, cells/upvalues, try/unwind, overflow guards |
 | Runtime values + GC | ✅ tagged values, mark-sweep collector |
-| Standard library | ✅ Core/Math/Strings/Collections/IO/Files/Time + Crypto/JSON/Database/Network/Web/System/Async/UI/App (`lib/*.por`, embedded) — docs/STDLIB.md |
-| Native extension layer | ✅ `ext/*.c`: filesystem, async scheduler, crypto (Mbed TLS 3.6.2), SQLite 3.55.0, TCP/UDP/DNS/TLS, HTTP client/server, terminal UI, processes (`ext/pooria.h` bridge) |
+| Standard library | ✅ Core/Math/Strings/Collections/IO/Files/Time + Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI/App (`lib/*.por`, embedded) — docs/STDLIB.md |
+| Native extension layer | ✅ `ext/*.c`: filesystem, async scheduler, crypto (Mbed TLS 3.6.2), SQLite 3.55.0, PooriaDB 0.1.0 (standalone engine, vendored), TCP/UDP/DNS/TLS, HTTP client/server, terminal UI, processes (`ext/pooria.h` bridge) |
 | SDK commands | ✅ `por dev/serve/docs/doctor/db/lint/clean` (+ `add` alias) — docs/SDK.md |
 | CLI (`por`) + REPL | ✅ |
 | Package manager | ✅ `init/install/remove/update/list/search/info/verify/publish/validate`, lockfile, SHA-256 integrity, offline cache, local+remote registries |
 | POORIA Language API | ✅ REST service dedicated to the language — POORIA client → HTTP → SQLite, plus `por check`/`por run`/`por docs` jobs (`api/`) — docs/API-SERVICE.md |
-| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 41 API checks + 4 native `por test` suites; 8-target fuzz smoke |
+| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 41 API checks + 5 native `por test` suites + PooriaDB guards; 8-target fuzz smoke |
 | Platforms | ✅ Linux (Ubuntu) + Windows (MSYS2 UCRT64/MinGW-w64) — both green in CI on every push; macOS expected (POSIX paths) but untested; MSVC not supported |
 | VS Code extension | ✅ syntax grammar, diagnostics, completion, hover, go-to-definition/references, snippets — 89 tests, own CI job |
 | Standalone LSP (`por lsp`), debugger | ❌ not yet (see ROADMAP.md) |
@@ -173,6 +174,7 @@ src/              compiler + runtime (C11; core needs only libc/libm)
 ext/              native extension layer (C11): pooria.h bridge + ext_*.c
 vendor/sqlite/    embedded SQLite 3.55.0 amalgamation (Public Domain)
 vendor/mbedtls/   Mbed TLS 3.6.2 (Apache-2.0) + ext/mbedtls_cfg/
+vendor/pooriadb/   PooriaDB 0.1.0 engine snapshot (see vendor/pooriadb/README.md)
   source lexer parser sema        front end
   ir lower codegen bc verify      middle end (bytecode)
   format                           .pbc writer/reader
@@ -205,7 +207,7 @@ docs/             architecture notes, roadmap
 - **[bench/README.md](bench/README.md)** — micro-benchmark harness: measure
   before optimizing; machine-dependent numbers, no cross-language claims.
 - **[docs/STDLIB.md](docs/STDLIB.md)** — ecosystem standard library API
-  reference (Crypto, JSON, Database, Network, Web, System, Async, UI, App).
+  reference (Crypto, JSON, Database, PooriaDB, Network, Web, System, Async, UI, App).
 - **[docs/FRAMEWORK.md](docs/FRAMEWORK.md)** — the application framework:
   lifecycle, controllers, middleware, validation, auth, sessions, ORM,
   migrations, limitations.

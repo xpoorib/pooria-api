@@ -11,7 +11,7 @@ The language, compiler and VM exist, written in C11:
 front end → IR → bytecode → verifier → `.pbc` → VM, plus standard library,
 CLI and REPL. `make test` runs 496 language unit checks, 195 package unit
 checks, 50 integration tests, 69 package-manager E2E tests, 12 examples
-tests, 36 ecosystem/stdlib/framework checks, 4 native `por test` suites and
+tests, 36 ecosystem/stdlib/framework checks, 5 native `por test` suites and
 an 8-target fuzz smoke (see
 `docs/STATUS.md` for the current authoritative numbers).
 `make bench` runs the reproducible micro-benchmark harness
@@ -63,13 +63,14 @@ compiler builds the POORIA compiler, which then rebuilds itself.)
 | `por test` (test runner) | ✅ shipped — runs `*_test.por`, `-v`, `--json` |
 | SDK commands (`por dev/serve/docs/doctor/db/lint/clean`) | ✅ shipped — docs/SDK.md |
 | Application framework (`lib/App.por`) | ✅ shipped — docs/FRAMEWORK.md |
-| Ecosystem stdlib (Crypto/JSON/Database/Network/Web/System/Async/UI) | ✅ shipped — docs/STDLIB.md |
+| Ecosystem stdlib (Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI) | ✅ shipped — docs/STDLIB.md, docs/POORIADB.md |
+| PooriaDB standalone engine module | ✅ shipped (experimental) — vendored engine linked as a library, `use PooriaDB.`; SQLite-independent; docs/POORIADB.md |
 | package manager | ✅ shipped — `por init/install/remove/update/list/search/info/verify/publish/validate`, `pooria.lock`, SHA-256 integrity, offline cache, configurable/local registry (docs/package-manager.md) |
 | cross-platform CI | ✅ shipped — Ubuntu (gcc + Clang, incl. ASan/UBSan), Windows (MSYS2 UCRT64), macOS, libFuzzer smoke and VS Code jobs on every push/PR (macOS claims valid only while its job is green) |
 | debugger | planned — needs DWARF-like line tables in `.pbc` (line tables already exist) |
 | language server | partial — the VS Code extension ships its own tested TS LSP server; a standalone `por lsp` binary (reusing the C compiler) is planned |
 | VS Code extension | ✅ shipped — grammar, diagnostics (via `por check`), completion, hover, definition/references, snippets; 89 tests in CI (debugger integration pending) |
-| networking stdlib module | ✅ shipped — `Network`, `Web` (HTTP client/server, TLS); crypto in `Crypto` (Mbed TLS); SQL in `Database` (SQLite) |
+| networking stdlib module | ✅ shipped — `Network`, `Web` (HTTP client/server, TLS); crypto in `Crypto` (Mbed TLS); SQL in `Database` (SQLite) and `PooriaDB` (standalone engine) |
 | async runtime | ✅ shipped — cooperative tasks/channels/timers (`Async`, `ext/async_ext.c`); no parallel threads (documented) |
 | UI toolkit | ✅ shipped — terminal backend (`UI`, `ext/ui_ext.c`); no windowed backend yet |
 | POORIA Language API | ✅ shipped — REST service dedicated to the language (language → API → SQLite, compiler jobs via fork/exec) — `api/`, docs/API-SERVICE.md |

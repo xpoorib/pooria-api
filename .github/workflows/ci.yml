@@ -26,6 +26,12 @@ jobs:
       - name: Package-manager end-to-end (mock registry, no network)
         run: bash tests/package.sh
 
+      # the PooriaDB engine is vendored (no network) and SQLite-free;
+      # guards + dedicated module suite (tests/pooriadb_test.por also
+      # runs inside `make test` above, incl. the POR_GC_STRESS=1 pass)
+      - name: PooriaDB guards (SQLite independence + module suite)
+        run: bash tests/pooriadb.sh
+
   clang:
     name: build + test (Ubuntu, Clang)
     runs-on: ubuntu-latest
@@ -38,6 +44,20 @@ jobs:
       # includes fuzz-smoke (built with Clang here)
       - name: Tests (incl. fuzz smoke)
         run: make CC=clang test
+
+  pooriadb-opt-out:
+    # POR_POORIADB=0 must still build and pass every suite that does
+    # not need the engine (tests/pooriadb_test.por skips itself)
+    name: PooriaDB=0 minimal build (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build without the PooriaDB engine
+        run: make clean && make POR_POORIADB=0
+
+      - name: Tests (pooriadb suite skips itself)
+        run: ./por test tests
 
   fuzz:
     name: libFuzzer smoke (Clang, ASan/UBSan)
@@ -57,13 +77,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # raw job logs are not retrievable from every sandbox — surface
+      # failures through ::error:: annotations instead
       - name: Build
-        run: make
+        run: |
+          make > build.out 2>&1 || {
+            grep -nE "error:|Error [0-9]|undefined reference|No such file|fatal" build.out \
+              | tail -25 | sed 's/^/::error::mac-build: /';
+            tail -15 build.out | sed 's/^/::error::mac-build-tail: /';
+            exit 1;
+          }
 
       # includes fuzz-smoke (the harness skips `timeout` on stock macOS;
       # the driver's per-input alarm still bounds hangs)
       - name: Tests (incl. fuzz smoke)
-        run: make test
+        run: |
+          make test > test.out 2>&1 || {
+            grep -nE "FAIL|error:|Error [0-9]|undefined reference|No such file" test.out \
+              | tail -25 | sed 's/^/::error::mac-test: /';
+            tail -20 test.out | sed 's/^/::error::mac-test-tail: /';
+            exit 1;
+          }
 
   asan:
     name: ASan/UBSan + leak detection (Ubuntu)
@@ -71,8 +105,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # tee + annotation: raw job logs are not retrievable from every
+      # sandbox, so surface the failing command in check annotations
       - name: Build and run everything under sanitizers
-        run: make test-asan
+        run: |
+          make test-asan 2>&1 | tee asan.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" != 0 ]; then
+            grep -nE "error|ERROR|FAIL|undefined reference|No such file" asan.log \
+              | tail -40 | sed 's/^/::error::asan: /'
+            echo "::error::make test-asan failed (exit $rc) - see asan.log lines above"
+          fi
+          exit "$rc"
 
   windows:
     name: build + test (Windows, MSYS2 UCRT64)
@@ -94,7 +138,13 @@ jobs:
             mingw-w64-ucrt-x86_64-python
 
       - name: Build
-        run: make PYTHON=python por tests/unit tests/pkg
+        run: |
+          make PYTHON=python por tests/unit tests/pkg > build.out 2>&1 || {
+            grep -nE "error:|Error [0-9]|undefined reference|No such file|fatal" build.out \
+              | tail -25 | sed 's/^/::error::win-build: /';
+            tail -15 build.out | sed 's/^/::error::win-build-tail: /';
+            exit 1;
+          }
 
       # split per suite so a Windows-only failure names itself
       - name: Diagnostics

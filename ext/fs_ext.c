@@ -256,6 +256,7 @@ static Value n_fs_remove_all(VM *vm, Value *args, int argc) {
   snprintf(pattern, sizeof pattern, "%s\\*", path);
   WIN32_FIND_DATAA fd;
   HANDLE h = FindFirstFileA(pattern, &fd);
+  int rc = 0;
   if (h != INVALID_HANDLE_VALUE) {
     do {
       if (strcmp(fd.cFileName, ".") == 0 || strcmp(fd.cFileName, "..") == 0) continue;
@@ -266,6 +267,7 @@ static Value n_fs_remove_all(VM *vm, Value *args, int argc) {
     } while (FindNextFileA(h, &fd));
     FindClose(h);
   }
+  if (rc != 0) return raise_io(vm, "Files.remove_all", path);
   if (_rmdir(path) != 0) return raise_io(vm, "Files.remove_all", path);
   return val_nil();
 #else

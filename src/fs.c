@@ -61,7 +61,14 @@ int fs_mkdir_p(const char *path) {
   char *tmp = por_strdup(path);
   size_t n = strlen(tmp);
   while (n > 1 && tmp[n - 1] == '/') tmp[--n] = 0;
-  for (char *p = tmp + 1; *p; p++) {
+  char *p = tmp + 1;
+#ifdef _WIN32
+  /* "C:/x/y" — the drive designator is not a directory: mkdir("C") fails
+   * with EACCES and every extraction under a drive-rooted temp path died
+   * with "cannot create destination directory". Start past "C:/". */
+  if (tmp[0] && tmp[1] == ':' && (tmp[2] == '/' || tmp[2] == '\\')) p = tmp + 3;
+#endif
+  for (; *p; p++) {
     if (*p == '/') {
       *p = 0;
       if (mkdir_one(tmp) != 0) { free(tmp); return -1; }
@@ -133,7 +140,16 @@ int fs_write_file(const char *path, const void *data, size_t len) {
   int rc = 0;
   if (len && fwrite(data, 1, len, f) != len) rc = -1;
   if (fclose(f) != 0) rc = -1;
-  if (rc == 0 && rename(tmp, path) != 0) rc = -1;
+  if (rc == 0 && rename(tmp, path) != 0) {
+#ifdef _WIN32
+    /* The Windows CRT rename() fails if the destination already exists;
+     * remove it and retry (a small non-atomic window, POSIX unaffected). */
+    fs_unlink(path);
+    if (rename(tmp, path) != 0) rc = -1;
+#else
+    rc = -1;
+#endif
+  }
   if (rc != 0) fs_unlink(tmp);
   free(tmp);
   return rc;

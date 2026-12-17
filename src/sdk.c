@@ -1,3 +1,6 @@
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE /* expose strcasecmp/strcasestr/_SC_* under -std=c11 */
+#endif
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 /* POORIA SDK subcommands: project entry resolution, dev loop, static site
@@ -73,7 +76,11 @@ static double sdk_mtime(const char *p) {
 #ifndef _WIN32
   struct stat st;
   if (stat(p, &st) != 0) return -1;
+#ifdef __APPLE__
+  return (double)st.st_mtime + (double)st.st_mtimespec.tv_nsec / 1e9;
+#else
   return (double)st.st_mtime + (double)st.st_mtim.tv_nsec / 1e9;
+#endif
 #else
   (void)p;
   return -1;
@@ -485,6 +492,9 @@ int sdk_doctor(int argc, char **argv) {
   struct { const char *label; const char *n1; const char *n2; } caps[] = {
     {"filesystem", "fs_stat", "fs_size"},
     {"database (sqlite)", "db_open", "db_query"},
+#ifdef POR_EXT_POORIADB
+    {"database (pooriadb)", "pdb_open", "pdb_query"},
+#endif
     {"crypto (mbedtls)", "crypto_sha256", "crypto_aes_gcm_encrypt"},
     {"networking", "net_tcp_connect", "net_tcp_listen"},
     {"tls", "net_tls_connect", "net_tls_info"},

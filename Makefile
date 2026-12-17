@@ -13,7 +13,10 @@ EXEEXT  :=
 IS_WINDOWS := $(filter Windows_NT,$(OS))
 ifneq (,$(IS_WINDOWS)$(findstring _NT,$(shell uname -s 2>/dev/null)))
 EXEEXT  := .exe
-LDFLAGS += -Wl,--stack,33554432
+# 32 MB stack for the documented recursion thresholds; ws2_32 provides the
+# Winsock symbols (socket/send/recv/WSAStartup/closesocket) that web/net
+# extensions need — on POSIX these live in libc.
+LDFLAGS += -Wl,--stack,33554432 -lws2_32 -lbcrypt
 endif
 CFLAGS  ?= -std=c11 -Wall -Wextra -O2 -g
 CFLAGS  += -Isrc -Iext
@@ -32,7 +35,7 @@ PKG_SRC  = src/fs.c src/sha256.c src/json.c src/semver.c src/manifest.c \
            src/lockfile.c src/zip.c src/http.c src/registry.c \
            src/resolver.c src/pkgman.c src/publish.c src/cmd_pkg.c
 
-HDRS     = $(wildcard src/*.h) $(wildcard ext/*.h)
+HDRS     = $(wildcard src/*.h) $(wildcard ext/*.h) $(wildcard vendor/pooriadb/*.h)
 
 # ---- vendored backends (opt-in per subsystem so a minimal build works) ----
 # SQLITE: embedded SQLite 3.55.0 amalgamation (vendor/sqlite).
@@ -69,6 +72,35 @@ else
 EXT_DEFS := $(filter-out -DPOR_EXT_SQLITE,$(EXT_DEFS))
 endif
 
+# POORIADB: the standalone PooriaDB engine (vendor/pooriadb, pinned
+# snapshot of xpoorib/pooria-db) linked as a static library and exposed
+# through ext/pooriadb_ext.c + lib/PooriaDB.por. The engine is POSIX-only
+# (flock/pread/pthreads), so it defaults off on Windows; `make
+# POR_POORIADB=1` opts in where the toolchain supports it. Storage is
+# PooriaDB's own -- no SQLite involved (docs/POORIADB.md).
+ifneq (,$(IS_WINDOWS)$(findstring _NT,$(shell uname -s 2>/dev/null)))
+POR_POORIADB ?= 0
+else
+POR_POORIADB ?= 1
+endif
+POORIADB_DIR = vendor/pooriadb
+# server.c/client.c implement the standalone `pdb serve` protocol and are
+# unused by the addon; server.c also needs pthread_mutex_timedlock, which
+# macOS does not provide — keep them in the snapshot, out of the build.
+POORIADB_SRCS = $(filter-out $(POORIADB_DIR)/server.c $(POORIADB_DIR)/client.c,$(wildcard $(POORIADB_DIR)/*.c))
+POORIADB_OBJS = $(patsubst $(POORIADB_DIR)/%.c,build/pooriadb/%.o,$(POORIADB_SRCS))
+POORIADB_LIB  = build/libpooriadb.a
+
+# The addon itself always compiles: with the engine it registers the real
+# natives, without it (POR_POORIADB=0 / Windows) it registers raising
+# stubs so `use PooriaDB.` loads and every call fails with a clear,
+# catchable fault (the test suite skips itself on such builds).
+EXT_SRC += ext/pooriadb_ext.c
+ifeq ($(POR_POORIADB),1)
+BACKEND_OBJS += $(POORIADB_LIB)
+EXT_DEFS += -DPOR_EXT_POORIADB
+endif
+
 CFLAGS  += $(EXT_DEFS)
 CFLAGS  += -I$(MBEDTLS_DIR)/include -Iext/mbedtls_cfg
 
@@ -84,6 +116,18 @@ $(MBEDTLS_LIB): $(MBEDTLS_OBJS)
 
 $(SQLITE_OBJ): vendor/sqlite/sqlite3.c vendor/sqlite/sqlite3.h
 	$(CC) $(CFLAGS) -w -c $< -o $@
+
+# PooriaDB engine: upstream builds it with -std=gnu11 (POSIX symbols such
+# as pread/flock are hidden under strict -std=c11) and without
+# -Wextra-unused-parameter, so keep those flags here while inheriting
+# everything else from $(CFLAGS) (incl. ASan/UBSan in test-asan).
+build/pooriadb/%.o: $(POORIADB_DIR)/%.c
+	@mkdir -p build/pooriadb
+	$(CC) $(filter-out -std=c11,$(CFLAGS)) -std=gnu11 -Wno-unused-parameter -c $< -o $@
+
+$(POORIADB_LIB): $(POORIADB_OBJS)
+	@mkdir -p build
+	ar rcs $@ $(POORIADB_OBJS)
 
 # embedded standard-library sources (generated from lib/*.por)
 src/stdlib_gen.c: lib/*.por tools/embed.py
@@ -151,7 +195,7 @@ test-asan:
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/stdlib.sh
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/api.sh
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 FUZZ_BIN=./fuzz/pfuzz-asan bash fuzz/smoke.sh
-	$(MAKE) clean
+	$(MAKE) distclean
 	$(MAKE)
 
 clean:
@@ -162,3 +206,4 @@ clean:
 # Build directory cleanup (objects for vendored backends)
 distclean: clean
 	rm -rf build
+	rm -f vendor/sqlite/sqlite3.o

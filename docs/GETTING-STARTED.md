@@ -92,7 +92,7 @@ print(Strings.join(parts, "-")).  # a-b-c
 
 Core modules: `Math`, `Strings`, `Collections`, `IO`, `Files`, `Time`.
 Ecosystem modules (also embedded in the compiler, see `docs/STDLIB.md`):
-`Crypto`, `JSON`, `Database`, `Network`, `Web`, `System`, `Async`, `UI`,
+`Crypto`, `JSON`, `Database`, `PooriaDB`, `Network`, `Web`, `System`, `Async`, `UI`,
 and the `App` application framework (`docs/FRAMEWORK.md`).
 
 ## 6. Errors

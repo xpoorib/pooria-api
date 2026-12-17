@@ -1,6 +1,10 @@
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE /* expose strcasecmp/strcasestr/_SC_* under -std=c11 */
+#endif
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
+#include <strings.h> /* strcasecmp: strings.h on macOS/BSD, string.h suffices on glibc */
 /* POORIA Web native extension — HTTP/1.1 client and server engine.
  *
  * CLIENT (web_http_request)
@@ -37,8 +41,30 @@
 #include <string.h>
 
 #ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600 /* Vista+: WSAPoll */
+#endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+/* mingw-w64 (UCRT64) ships no <poll.h>: map the poll API onto WSAPoll */
+typedef struct por_pollfd { SOCKET fd; SHORT events; SHORT revents; } por_pollfd;
+#define pollfd por_pollfd
+#ifndef POLLIN
+#define POLLIN 0x001
+#endif
+#ifndef POLLOUT
+#define POLLOUT 0x004
+#endif
+typedef ULONG nfds_t;
+#define poll(fds, n, timeout) WSAPoll((WSAPOLLFD *)(void *)(fds), (ULONG)(n), (timeout))
+/* UCRT's string.h hides strcasestr under -std=c11 */
+static char *por_strcasestr(const char *h, const char *n) {
+  size_t nl = strlen(n);
+  if (nl == 0) return (char *)h;
+  for (; *h; h++) if (strncmp(h, n, nl) == 0) return (char *)h;
+  return NULL;
+}
+#define strcasestr por_strcasestr
 typedef SOCKET wsock_t;
 #define WS_INVALID INVALID_SOCKET
 #define ws_close closesocket
@@ -1155,7 +1181,11 @@ static Value n_web_poll(VM *vm, Value *args, int argc) {
     npf++;
   }
   int pr = poll(pfds, (nfds_t)npf, timeout_ms);
+#ifdef _WIN32
+  if (pr < 0) pr = 0; /* WSAPoll errors: errno is not set on Winsock */
+#else
   if (pr < 0 && errno != EINTR) pr = 0;
+#endif
 
   /* accept new connections */
   if (pfds[0].revents & POLLIN) {

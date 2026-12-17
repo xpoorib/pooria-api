@@ -25,6 +25,8 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <signal.h>    /* signal/SIGINT in por_sdk_serve_static */
+#include <sys/stat.h>  /* struct _stat/_S_IFDIR/_S_IFREG */
 typedef SOCKET ssock_t;
 #define SS_INVALID INVALID_SOCKET
 #define ss_close closesocket

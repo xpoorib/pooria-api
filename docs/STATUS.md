@@ -32,6 +32,7 @@ application framework, SDK commands).
 | package-manager E2E | **69 / 69** | `bash tests/package.sh` |
 | examples gate | **12 / 12** | `bash tests/examples.sh` |
 | ecosystem stdlib/framework/SDK | **36 / 36** | `bash tests/stdlib.sh` |
+| language API (api/) | **41 / 41** | `bash tests/api.sh` |
 | native `por test` suites | **4 files / 0 failed** | `por test tests` (crypto, database, framework, system_async) |
 | fuzz smoke | **8 targets × 3000 iters** (default seed) | `make fuzz-smoke` (in `make test`, POSIX) |
 | ASan/UBSan + leaks | **0 findings** over all of the above + ASan fuzz smoke | `make test-asan` |

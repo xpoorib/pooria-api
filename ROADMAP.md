@@ -72,6 +72,7 @@ compiler builds the POORIA compiler, which then rebuilds itself.)
 | networking stdlib module | ✅ shipped — `Network`, `Web` (HTTP client/server, TLS); crypto in `Crypto` (Mbed TLS); SQL in `Database` (SQLite) |
 | async runtime | ✅ shipped — cooperative tasks/channels/timers (`Async`, `ext/async_ext.c`); no parallel threads (documented) |
 | UI toolkit | ✅ shipped — terminal backend (`UI`, `ext/ui_ext.c`); no windowed backend yet |
+| POORIA Language API | ✅ shipped — REST service dedicated to the language (language → API → SQLite, compiler jobs via fork/exec) — `api/`, docs/API-SERVICE.md |
 | PostgreSQL/MySQL database backends | planned — `ext/db_backend.h` vtable exists; only SQLite is implemented |
 
 ## Versioning

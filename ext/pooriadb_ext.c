@@ -44,6 +44,47 @@
 
 #define SLOT_PDB 22
 
+/* POR_EXT_POORIADB is set by the Makefile when the engine is linked
+ * (POR_POORIADB=1). Without it this file still compiles and registers
+ * raising stubs under the same names/arities, so `use PooriaDB.` loads
+ * on every build and every call fails with a clear catchable fault —
+ * which is how tests/pooriadb_test.por detects and skips itself. */
+#ifndef POR_EXT_POORIADB
+
+static Value stub_fault(VM *vm, const char *fn) {
+  por_throw_msg(vm, "fault",
+                "%s: this build has no PooriaDB engine (POR_POORIADB=0)", fn);
+  return val_nil();
+}
+static Value n_pdb_open(VM *vm, Value *a, int n) {
+  (void)a; (void)n; return stub_fault(vm, "PooriaDB.open");
+}
+static Value n_pdb_close(VM *vm, Value *a, int n) {
+  (void)a; (void)n; return stub_fault(vm, "PooriaDB.close");
+}
+static Value n_pdb_exec(VM *vm, Value *a, int n) {
+  (void)a; (void)n; return stub_fault(vm, "PooriaDB.execute");
+}
+static Value n_pdb_query(VM *vm, Value *a, int n) {
+  (void)a; (void)n; return stub_fault(vm, "PooriaDB.query");
+}
+static Value n_pdb_version(VM *vm, Value *a, int n) {
+  (void)a; (void)n; return stub_fault(vm, "PooriaDB.version");
+}
+
+int por_ext_pooriadb_register(int abi) {
+  if (abi != POR_EXT_ABI) return -1;
+  int rc = 0;
+  rc |= por_register("pdb_open", n_pdb_open, 1);
+  rc |= por_register("pdb_close", n_pdb_close, 1);
+  rc |= por_register("pdb_exec", n_pdb_exec, 3);
+  rc |= por_register("pdb_query", n_pdb_query, 3);
+  rc |= por_register("pdb_version", n_pdb_version, 0);
+  return rc;
+}
+
+#else /* POR_EXT_POORIADB: the real engine-backed implementation */
+
 /* ---- handle plumbing ----------------------------------------------------- */
 
 static void pooriadb_close_handle(void *p) {
@@ -277,3 +318,4 @@ int por_ext_pooriadb_register(int abi) {
   por_handle_set_closer(SLOT_PDB, pooriadb_close_handle);
   return rc;
 }
+#endif /* POR_EXT_POORIADB */

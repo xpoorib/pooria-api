@@ -85,8 +85,12 @@ POORIADB_SRCS = $(wildcard $(POORIADB_DIR)/*.c)
 POORIADB_OBJS = $(patsubst $(POORIADB_DIR)/%.c,build/pooriadb/%.o,$(POORIADB_SRCS))
 POORIADB_LIB  = build/libpooriadb.a
 
-ifeq ($(POR_POORIADB),1)
+# The addon itself always compiles: with the engine it registers the real
+# natives, without it (POR_POORIADB=0 / Windows) it registers raising
+# stubs so `use PooriaDB.` loads and every call fails with a clear,
+# catchable fault (the test suite skips itself on such builds).
 EXT_SRC += ext/pooriadb_ext.c
+ifeq ($(POR_POORIADB),1)
 BACKEND_OBJS += $(POORIADB_LIB)
 EXT_DEFS += -DPOR_EXT_POORIADB
 endif

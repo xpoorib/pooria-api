@@ -91,8 +91,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # tee + annotation: raw job logs are not retrievable from every
+      # sandbox, so surface the failing command in check annotations
       - name: Build and run everything under sanitizers
-        run: make test-asan
+        run: |
+          make test-asan 2>&1 | tee asan.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" != 0 ]; then
+            grep -nE "error|ERROR|FAIL|undefined reference|No such file" asan.log \
+              | tail -40 | sed 's/^/::error::asan: /'
+            echo "::error::make test-asan failed (exit $rc) - see asan.log lines above"
+          fi
+          exit "$rc"
 
   windows:
     name: build + test (Windows, MSYS2 UCRT64)

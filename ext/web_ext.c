@@ -39,6 +39,15 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <poll.h>   /* mingw-w64: struct pollfd/nfds_t/poll over WSAPoll */
+/* UCRT's string.h hides strcasestr under -std=c11 */
+static char *por_strcasestr(const char *h, const char *n) {
+  size_t nl = strlen(n);
+  if (nl == 0) return (char *)h;
+  for (; *h; h++) if (strncmp(h, n, nl) == 0) return (char *)h;
+  return NULL;
+}
+#define strcasestr por_strcasestr
 typedef SOCKET wsock_t;
 #define WS_INVALID INVALID_SOCKET
 #define ws_close closesocket
@@ -1155,7 +1164,11 @@ static Value n_web_poll(VM *vm, Value *args, int argc) {
     npf++;
   }
   int pr = poll(pfds, (nfds_t)npf, timeout_ms);
+#ifdef _WIN32
+  if (pr < 0) pr = 0; /* WSAPoll errors: errno is not set on Winsock */
+#else
   if (pr < 0 && errno != EINTR) pr = 0;
+#endif
 
   /* accept new connections */
   if (pfds[0].revents & POLLIN) {

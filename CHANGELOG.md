@@ -3,6 +3,22 @@
 All notable changes to POORIA. Versions follow the compiler version in
 `src/common.h` (`POR_VERSION`).
 
+## Unreleased — POORIA Language API (2026-12-15)
+
+A REST API dedicated to the language, in `api/` (docs/API-SERVICE.md):
+POORIA client (`client.por`) → HTTP → SQLite, plus `por check` /
+`por run` / `por docs` jobs executed by the server.
+
+- `api/server.por` — App-framework service: health/version/modules,
+  program CRUD, run with per-job timeout + history, `POST /api/check`;
+  `{ok,data}` / `{ok,error}` envelopes (`api/envelope.por`), migrations,
+  validation, cascade delete.
+- `api/client.por` — the language → API connection (Web client).
+- `api/demo.por` — scripted tour with a golden transcript.
+- `tests/api.sh` — 41 checks (protocol over real sockets, restart
+  persistence, 501 disabled-exec path); wired into `make test` and
+  `make test-asan`.
+
 ## Unreleased — Audit & repair pass (2026-12-15, after the ecosystem expansion)
 
 Independent audit of compiler, runtime/GC, package manager, CLI, docs,

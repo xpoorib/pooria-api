@@ -13,8 +13,8 @@ make test-asan    # same suites under Address/UB sanitizers (slower)
 Current counts (update this line when tests are added; exact numbers live
 in `docs/STATUS.md`, the authoritative status document):
 **496 language unit + 195 package unit; 50 integration + 69 package E2E
-+ 12 examples + 36 ecosystem checks + 4 native `por test` suites + 8 fuzz
-smoke targets.**
++ 12 examples + 36 ecosystem checks + 41 language API checks + 4 native
+`por test` suites + 8 fuzz smoke targets.**
 
 CI runs every push on **Ubuntu** (including an ASan/UBSan job) and on
 **Windows (MSYS2 UCRT64)** — keep shell suites POSIX-first with

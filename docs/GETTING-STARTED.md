@@ -229,6 +229,8 @@ version (`POR_PBC_VERSION`).
 - `spec/POORIA.md` — the normative language definition.
 - `docs/STDLIB.md` — standard library and ecosystem module API reference.
 - `docs/FRAMEWORK.md` — build an HTTP API with the `App` framework.
+- `docs/API-SERVICE.md` — the POORIA Language API (`api/`): REST service,
+envelopes, client library.
 - `docs/SDK.md` — every `por` command and exit code.
 - `docs/CONTRIBUTING.md` — build, test and change rules.
 - `examples/` — runnable programs (all checked by `tests/examples.sh`).

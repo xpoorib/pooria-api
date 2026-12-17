@@ -128,6 +128,7 @@ test: por tests/unit tests/pkg $(TEST_EXTRA)
 	bash tests/package.sh
 	bash tests/examples.sh
 	bash tests/stdlib.sh
+	bash tests/api.sh
 
 # Reproducible micro-benchmarks (see bench/README.md; measure before
 # optimizing, never quote these as cross-language claims)
@@ -148,6 +149,7 @@ test-asan:
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/package.sh
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/examples.sh
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/stdlib.sh
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 bash tests/api.sh
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 FUZZ_BIN=./fuzz/pfuzz-asan bash fuzz/smoke.sh
 	$(MAKE) clean
 	$(MAKE)

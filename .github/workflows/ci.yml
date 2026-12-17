@@ -77,13 +77,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # raw job logs are not retrievable from every sandbox — surface
+      # failures through ::error:: annotations instead
       - name: Build
-        run: make
+        run: |
+          make > build.out 2>&1 || { tail -60 build.out | sed 's/^/::error::mac-build: /'; exit 1; }
 
       # includes fuzz-smoke (the harness skips `timeout` on stock macOS;
       # the driver's per-input alarm still bounds hangs)
       - name: Tests (incl. fuzz smoke)
-        run: make test
+        run: |
+          make test > test.out 2>&1 || { tail -80 test.out | sed 's/^/::error::mac-test: /'; exit 1; }
 
   asan:
     name: ASan/UBSan + leak detection (Ubuntu)
@@ -124,7 +128,8 @@ jobs:
             mingw-w64-ucrt-x86_64-python
 
       - name: Build
-        run: make PYTHON=python por tests/unit tests/pkg
+        run: |
+          make PYTHON=python por tests/unit tests/pkg > build.out 2>&1 || { tail -60 build.out | sed 's/^/::error::win-build: /'; exit 1; }
 
       # split per suite so a Windows-only failure names itself
       - name: Diagnostics

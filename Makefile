@@ -81,7 +81,10 @@ else
 POR_POORIADB ?= 1
 endif
 POORIADB_DIR = vendor/pooriadb
-POORIADB_SRCS = $(wildcard $(POORIADB_DIR)/*.c)
+# server.c/client.c implement the standalone `pdb serve` protocol and are
+# unused by the addon; server.c also needs pthread_mutex_timedlock, which
+# macOS does not provide — keep them in the snapshot, out of the build.
+POORIADB_SRCS = $(filter-out $(POORIADB_DIR)/server.c $(POORIADB_DIR)/client.c,$(wildcard $(POORIADB_DIR)/*.c))
 POORIADB_OBJS = $(patsubst $(POORIADB_DIR)/%.c,build/pooriadb/%.o,$(POORIADB_SRCS))
 POORIADB_LIB  = build/libpooriadb.a
 

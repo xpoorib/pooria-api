@@ -37,9 +37,22 @@
 #include <string.h>
 
 #ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600 /* Vista+: WSAPoll */
+#endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <poll.h>   /* mingw-w64: struct pollfd/nfds_t/poll over WSAPoll */
+/* mingw-w64 (UCRT64) ships no <poll.h>: map the poll API onto WSAPoll */
+typedef struct por_pollfd { SOCKET fd; SHORT events; SHORT revents; } por_pollfd;
+#define pollfd por_pollfd
+#ifndef POLLIN
+#define POLLIN 0x001
+#endif
+#ifndef POLLOUT
+#define POLLOUT 0x004
+#endif
+typedef ULONG nfds_t;
+#define poll(fds, n, timeout) WSAPoll((WSAPOLLFD *)(void *)(fds), (ULONG)(n), (timeout))
 /* UCRT's string.h hides strcasestr under -std=c11 */
 static char *por_strcasestr(const char *h, const char *n) {
   size_t nl = strlen(n);

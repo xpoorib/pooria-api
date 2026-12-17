@@ -16,7 +16,7 @@ EXEEXT  := .exe
 # 32 MB stack for the documented recursion thresholds; ws2_32 provides the
 # Winsock symbols (socket/send/recv/WSAStartup/closesocket) that web/net
 # extensions need — on POSIX these live in libc.
-LDFLAGS += -Wl,--stack,33554432 -lws2_32
+LDFLAGS += -Wl,--stack,33554432 -lws2_32 -lbcrypt
 endif
 CFLAGS  ?= -std=c11 -Wall -Wextra -O2 -g
 CFLAGS  += -Isrc -Iext

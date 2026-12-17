@@ -1,3 +1,6 @@
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE /* expose strcasecmp/strcasestr/_SC_* under -std=c11 */
+#endif
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 /* POORIA System native extension — environment variables, program

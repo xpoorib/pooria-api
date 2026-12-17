@@ -1,6 +1,10 @@
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE /* expose strcasecmp/strcasestr/_SC_* under -std=c11 */
+#endif
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
+#include <strings.h> /* strcasecmp: strings.h on macOS/BSD, string.h suffices on glibc */
 /* POORIA Web native extension — HTTP/1.1 client and server engine.
  *
  * CLIENT (web_http_request)

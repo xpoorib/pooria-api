@@ -13,7 +13,10 @@ EXEEXT  :=
 IS_WINDOWS := $(filter Windows_NT,$(OS))
 ifneq (,$(IS_WINDOWS)$(findstring _NT,$(shell uname -s 2>/dev/null)))
 EXEEXT  := .exe
-LDFLAGS += -Wl,--stack,33554432
+# 32 MB stack for the documented recursion thresholds; ws2_32 provides the
+# Winsock symbols (socket/send/recv/WSAStartup/closesocket) that web/net
+# extensions need — on POSIX these live in libc.
+LDFLAGS += -Wl,--stack,33554432 -lws2_32
 endif
 CFLAGS  ?= -std=c11 -Wall -Wextra -O2 -g
 CFLAGS  += -Isrc -Iext

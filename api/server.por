@@ -32,6 +32,7 @@ use Math.
 use Database.
 use "envelope.por".
 use "lsp.por".
+use "sem.por".
 
 # Read a non-negative Int from the environment (fallback on garbage).
 function env_int(name as Text, fallback as Int) as Int
@@ -461,10 +462,11 @@ App.post(app, "/api/check", function(ctx as Map[Any, Any]) as Any
 end).
 
 # ---- language intelligence (LSP surface for pooria-lsp) -------------------
-# Coordinates are 0-based everywhere (see GET /api/capabilities). The
-# analysis-only endpoints never fork the compiler: they read the boot
-# stdlib cache plus the submitted document. docs/API-SERVICE.md maps
-# every LSP feature to its endpoint.
+# Coordinates are 0-based everywhere (see GET /api/capabilities). The six
+# analysis endpoints below are answered by the POORIA compiler's real
+# AST + semantic analysis through api/sem.por (version-keyed, multi-file,
+# stable symbol ids) — see docs/API-SERVICE.md. `signature`, `code_actions`
+# and `search` remain document-structural (documented limitations).
 
 function pos_rules() as Map[Any, Any]
   return {"source": ["required", "text", "maxlen:200000"],
@@ -475,6 +477,7 @@ end
 App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
   return envelope.ok(200, {
     "api": "1",
+    "contract_version": "2.0",
     "language": {"name": "pooria", "version": runtime_version},
     "coordinates": {"position_encoding": "utf-8-bytes",
                     "line_base": 0, "col_base": 0},
@@ -493,28 +496,97 @@ App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
       "client_side": ["semanticTokens", "documentHighlight", "foldingRange",
                       "inlayHints", "crossFileReferences"]
     },
+    "semantic": {
+      "engine": "pooria-ast-sema",
+      "endpoints": ["completion", "hover", "definition", "references",
+                    "rename", "symbols"],
+      "sync": {"endpoint": "/api/lsp/sync", "method": "POST"},
+      "features": {"stable_ids": true, "incremental": true,
+                   "multi_file": true, "versioned_documents": true,
+                   "lsp_ranges": true, "types_and_signatures": true},
+      "resolution": "compiler AST + scope analysis (real bindings)",
+      "notes": [
+        "ranges are 0-based LSP ranges over UTF-8 byte columns",
+        "symbol ids: <uri>#<container>#<kind>#<name>#<ordinal>",
+        "analysis is version-keyed: sessions and results are reused while document content holds",
+        "signatureHelp, code_actions and symbol search remain document-structural",
+        "import completion lists module names (module discovery is not semantic)"
+      ]
+    },
     "keywords": lsp.keywords(),
     "prelude": lsp.prelude_entries(),
     "builtin_types": lsp.builtin_types(),
     "limits": {"source_max_chars": 200000, "completion_items_max": 200,
                "search_results_max": 100,
-               "references_scope": "current document",
-               "resolution": "nearest-declaration heuristic, not full scope analysis"}
+               "references_scope": "all synced documents",
+               "resolution": "semantic (compiler AST + scope analysis)"}
   }).
+end).
+
+# POST /api/lsp/sync — manage the synced document set for multi-file
+# analysis. Body: {root?, documents?: [{uri, text, version?}], remove?:
+# [uri]}. Returns the active versions.
+App.post(app, "/api/lsp/sync", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  let req as Map[Any, Any] be {"op": "sync"}.
+  if Collections.has(data, "root") then
+    set req["root"] to to_text(data["root"]).
+  end
+  if Collections.has(data, "documents") then
+    set req["documents"] to data["documents"].
+  end
+  if Collections.has(data, "remove") then
+    set req["remove"] to data["remove"].
+  end
+  let r be sem.call(req).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  let p as Map[Any, Any] be r["payload"].
+  return envelope.ok(200, {"docs": p["docs"], "versions": r["versions"],
+                           "engine": "pooria-ast-sema"}).
 end).
 
 App.post(app, "/api/completion", function(ctx as Map[Any, Any]) as Any
   let data be App.ctx_json(ctx).
   App.validate_or_fail(data, pos_rules()).
-  return envelope.ok(200, lsp.completion(stdlib_cache, to_text(data["source"]),
-                                         data["line"], data["col"])).
+  let source be to_text(data["source"]).
+  let ln be to_int(to_text(data["line"])).
+  let col be to_int(to_text(data["col"])).
+  # Import completion is the one structural case: `use ` asks which
+  # modules exist (filesystem/registry knowledge), not what a name means.
+  let txt be lsp.line_at(lsp.lines(source), ln).
+  let pfx be sem.prefix_at(source, ln, col).
+  # after_use matches on the text before the WORD START (v1 ws semantics)
+  if lsp.after_use(txt, col - Strings.length(pfx)) then
+    let v1 be lsp.completion(stdlib_cache, source, ln, col).
+    set v1["engine"] to "structural".
+    set v1["note"] to "import completion lists module names (module discovery is not semantic)".
+    return envelope.ok(200, v1).
+  end
+  let req be sem.pos_req(data, "completion").
+  set req["prefix"] to pfx.
+  let r be sem.call(req).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  let out be sem.completion_of(r, ln, col, to_text(req["prefix"]), "default").
+  return envelope.ok(200, sem.merge_static_items(out, to_text(req["prefix"]),
+                                                 lsp.keywords(),
+                                                 lsp.prelude_entries())).
 end).
 
 App.post(app, "/api/hover", function(ctx as Map[Any, Any]) as Any
   let data be App.ctx_json(ctx).
   App.validate_or_fail(data, pos_rules()).
-  return envelope.ok(200, lsp.hover(stdlib_cache, to_text(data["source"]),
-                                    data["line"], data["col"])).
+  let req be sem.pos_req(data, "hover").
+  let r be sem.call(req).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  return envelope.ok(200, sem.hover_of(r, stdlib_cache, to_text(req["uri"]),
+                                       lsp.prelude_entries(),
+                                       lsp.builtin_types())).
 end).
 
 App.post(app, "/api/signature", function(ctx as Map[Any, Any]) as Any
@@ -527,21 +599,33 @@ end).
 App.post(app, "/api/symbols", function(ctx as Map[Any, Any]) as Any
   let data be App.ctx_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
-  return envelope.ok(200, lsp.document_symbols(to_text(data["source"]))).
+  let r be sem.call(sem.pos_req(data, "symbols")).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  return envelope.ok(200, sem.symbols_of(r)).
 end).
 
 App.post(app, "/api/definition", function(ctx as Map[Any, Any]) as Any
   let data be App.ctx_json(ctx).
   App.validate_or_fail(data, pos_rules()).
-  return envelope.ok(200, lsp.definition(stdlib_cache, to_text(data["source"]),
-                                         data["line"], data["col"])).
+  let req be sem.pos_req(data, "definition").
+  let r be sem.call(req).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  return envelope.ok(200, sem.definition_of(r, stdlib_cache,
+                                            to_text(req["uri"]))).
 end).
 
 App.post(app, "/api/references", function(ctx as Map[Any, Any]) as Any
   let data be App.ctx_json(ctx).
   App.validate_or_fail(data, pos_rules()).
-  return envelope.ok(200, lsp.references(to_text(data["source"]),
-                                         data["line"], data["col"])).
+  let r be sem.call(sem.pos_req(data, "references")).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
+  end
+  return envelope.ok(200, sem.references_of(r)).
 end).
 
 App.post(app, "/api/rename", function(ctx as Map[Any, Any]) as Any
@@ -550,12 +634,15 @@ App.post(app, "/api/rename", function(ctx as Map[Any, Any]) as Any
                               "line": ["required", "int", "min:0"],
                               "col": ["required", "int", "min:0"],
                               "new_name": ["required", "text", "maxlen:64"]}).
-  let r be lsp.rename_edits(to_text(data["source"]), data["line"], data["col"],
-                            to_text(data["new_name"])).
-  if r["ok"] == false then
-    App.fail("fault", to_text(r["reason"])).
+  let r be sem.call(sem.pos_req(data, "rename")).
+  if not sem.ok_field(r) then
+    App.fail("fault", sem.err_text(r)).
   end
-  return envelope.ok(200, r).
+  let out be sem.rename_of(r).
+  if out["ok"] == false then
+    App.fail("fault", to_text(out["reason"])).
+  end
+  return envelope.ok(200, out).
 end).
 
 App.post(app, "/api/format", function(ctx as Map[Any, Any]) as Any

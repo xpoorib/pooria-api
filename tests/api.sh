@@ -275,7 +275,9 @@ L="http://127.0.0.1:$PORT_L"
 get_check "capabilities" "$L/api/capabilities" 200 \
   '"position_encoding":"utf-8-bytes"' '"signatureHelp"' \
   '"documentSymbol"' '"client_side"' 'print(v as Any) as Void' \
-  '64-bit signed integer.'
+  '64-bit signed integer.' '"contract_version":"2.0"' \
+  '"engine":"pooria-ast-sema"' '"stable_ids":true' '"incremental":true' \
+  '"multi_file":true' '"resolution":"semantic (compiler AST + scope analysis)"'
 
 post_check "check structured" "$L/api/check" \
   '{"source":"let x be = 2."}' 200 \
@@ -286,7 +288,7 @@ post_check "check clean structured" "$L/api/check" '{"source":"print(42)."}' 200
 post_check "completion member" "$L/api/completion" \
   '{"source":"use Strings.\nlet x be Strings.","line":1,"col":17}' 200 \
   '"context":"member"' '"label":"split"' '"module":"Strings"' \
-  '"function split(t as Text, sep as Text) as List[Any]"'
+  '"split(t as Text, sep as Text) as List[Any]"'
 post_check "completion keyword" "$L/api/completion" \
   '{"source":"whi","line":0,"col":3}' 200 '"label":"while"' '"kind":"keyword"'
 post_check "completion after use" "$L/api/completion" \
@@ -305,8 +307,8 @@ post_check "completion negative line" "$L/api/completion" \
 post_check "hover stdlib" "$L/api/hover" \
   '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
   '"found":true' '"kind":"function"' '"module":"Strings"' \
-  '"signature":"function split(t as Text, sep as Text) as List[Any]"' \
-  '"source":"lib/Strings.por"'
+  '"signature":"split(t as Text, sep as Text) as List[Any]"' \
+  '"source":"lib/Strings.por"' '"engine":"sema"'
 post_check "hover prelude" "$L/api/hover" '{"source":"print(1).","line":0,"col":0}' 200 \
   '"kind":"prelude"' '"signature":"print(v as Any) as Void"' \
   'Write v to stdout'
@@ -329,9 +331,10 @@ post_check "signature no call" "$L/api/signature" \
   '{"source":"let x be 1.","line":0,"col":6}' 200 '"found":false'
 
 post_check "document symbols" "$L/api/symbols" \
-  '{"source":"# doc\nfunction foo(a as Int) as Int\n  return a.\nend\nlet counter be 0.\ntype Point be Int."}' 200 \
+  '{"source":"# doc\nfunction foo(a as Int) as Int\n  return a.\nend\nlet counter be 0.\ntype Point { x as Int }"}' 200 \
   '"name":"foo"' '"kind":"function"' '"line":1' '"col":9' \
-  '"name":"counter"' '"kind":"variable"' '"name":"Point"' '"kind":"type"'
+  '"name":"counter"' '"kind":"variable"' '"name":"Point"' '"kind":"type"' \
+  '"id":"<inline>##function#foo#0"'
 post_check "symbols missing source" "$L/api/symbols" '{}' 422 '"code":"validation"'
 
 post_check "definition local" "$L/api/definition" \
@@ -352,8 +355,11 @@ post_check "references none" "$L/api/references" \
   '{"source":"1 + 1.","line":0,"col":2}' 200 '"count":0'
 
 post_check "rename ok" "$L/api/rename" \
-  '{"source":"print(1).\nprint(2).\n","line":0,"col":0,"new_name":"puts"}' 200 \
-  '"ok":true' '"new_name":"puts"' '"count":2' '"new_text":"puts"'
+  '{"source":"function f() as Int\n  let x as Int be 1.\n  return x.\nend","line":1,"col":6,"new_name":"y"}' 200 \
+  '"ok":true' '"new_name":"y"' '"count":2' '"new_text":"y"'
+post_check "rename prelude refused" "$L/api/rename" \
+  '{"source":"print(1).\nprint(2).\n","line":0,"col":0,"new_name":"puts"}' 400 \
+  '"code":"bad_request"' 'prelude'
 post_check "rename digit name" "$L/api/rename" \
   '{"source":"print(1).","line":0,"col":0,"new_name":"9x"}' 400 \
   '"code":"bad_request"' 'identifier'
@@ -390,6 +396,75 @@ get_check "search program decl" "$L/api/symbols/search?q=alpha" 200 \
 get_check "search missing q" "$L/api/symbols/search" 400 '"code":"bad_request"'
 
 wait_or_kill "$SRV_L" 20
+
+# --- phase S: the semantic engine (compiler AST + sema) --------------------
+# Multi-file sync, cross-file definition/references/rename, stable symbol
+# ids, LSP ranges, and version-keyed incremental analysis.
+PORT_S=$((20280 + ($$ % 100)))
+SRV_S=$(start_server "$PORT_S" "$TMP/s.db")
+[ -n "$SRV_S" ] || { echo "api: FAIL could not start phase S server"; exit 1; }
+S="http://127.0.0.1:$PORT_S"
+
+# multi-file sources (single-quoted request bodies: shell leaves them
+# verbatim; \" and \n are the JSON escapes the server parses)
+# multi-file sources: request bodies are single-quoted (verbatim),
+# with JSON escapes \" (embedded quote) and \n (newline) in values
+SDOCS='[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]'
+
+post_check "sync documents" "$S/api/lsp/sync" \
+  '{"root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]}' 200 \
+  '"docs":2' '"file:///w/a.por":1' '"file:///w/b.por":1'
+
+post_check "semantic cross-file definition" "$S/api/definition" \
+  '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///w/a.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":2,"col":12}' 200 \
+  '"found":true' '"uri":"file:///w/b.por"' '"line":0' '"kind":"function"' \
+  '"id":"file:///w/b.por##function#greet#0"' '"engine":"sema"' \
+  '"signature":"greet(n as Text) as Text"' '"range"'
+
+post_check "semantic cross-file references" "$S/api/references" \
+  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9}' 200 \
+  '"count":2' '"file:///w/a.por"' '"file:///w/b.por"' '"is_decl":true' \
+  '"is_decl":false' '"length":5'
+
+post_check "semantic cross-file rename" "$S/api/rename" \
+  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9,"new_name":"welcome"}' 200 \
+  '"ok":true' '"count":2' '"new_text":"welcome"' '"uri":"file:///w/a.por"'
+post_check "semantic hover type and id" "$S/api/hover" \
+  '{"source":"function add(x as Int, y as Int) as Int\n  return x + y.\nend\nlet z as Int be add(1, 2).","line":3,"col":16}' 200 \
+  '"found":true' '"signature":"add(x as Int, y as Int) as Int"' \
+  '"type"' '"id":"<inline>##function#add#0"' '"occurrence_line":3' \
+  '"end":{"col":12,"line":0}' '"analysis"'
+
+post_check "semantic incremental cached" "$S/api/hover" \
+  '{"source":"function add(x as Int, y as Int) as Int\n  return x + y.\nend\nlet z as Int be add(1, 2).","line":3,"col":16}' 200 \
+  '"cached":true'
+
+post_check "semantic change rebuilds" "$S/api/hover" \
+  '{"source":"function sub(x as Int, y as Int) as Int\n  return x - y.\nend\nlet z as Int be sub(1, 2).","line":3,"col":16}' 200 \
+  '"cached":false' '"signature":"sub(x as Int, y as Int) as Int"'
+
+post_check "semantic references skip comments" "$S/api/references" \
+  '{"source":"# print(0).\nprint(1).\nlet s be \"print\".","line":1,"col":0}' 200 \
+  '"word":"print"' '"count":1'
+
+post_check "semantic rename conflict refused" "$S/api/rename" \
+  '{"source":"function f() as Int\n  let x as Int be 1.\n  let y as Int be 2.\n  return x + y.\nend","line":1,"col":6,"new_name":"y"}' 400 \
+  '"code":"bad_request"' 'already declared'
+
+post_check "semantic hover parameter" "$S/api/hover" \
+  '{"source":"function f(a as Int) as Int\n  return a.\nend","line":1,"col":9}' 200 \
+  '"found":true' '"kind":"parameter"' '"type":"Int"'
+
+post_check "semantic symbols stable ids" "$S/api/symbols" \
+  '{"source":"function f() as Int\n  return 1.\nend\nfunction f2() as Int\n  return 2.\nend"}' 200 \
+  '"id":"<inline>##function#f#0"' '"id":"<inline>##function#f2#0"' \
+  '"start":{"col":9,"line":0}' '"end":{"col":10,"line":0}'
+
+post_check "semantic member hover stdlib" "$S/api/hover" \
+  '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
+  '"id":"std:Strings##function#split#0"' '"engine":"sema"'
+
+wait_or_kill "$SRV_S" 20
 
 # --- phase B: language -> API -> database through client.por + demo --------
 PORT_B=$((19980 + ($$ % 100)))

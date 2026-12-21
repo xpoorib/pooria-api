@@ -51,4 +51,13 @@ Image *cs_compile_snippet(CompileSession *cs, const char *source, char **err);
 Image *cs_compile_string(CompileSession *cs, const char *name,
                          const char *source, char **err);
 
+/* Analyze a string (parse + sema only, error-tolerant): registers the
+ * module in cs->modules with its AST in ModuleInfo.program and its
+ * annotation positions in ModuleInfo.type_refs. Returns NULL only when
+ * the source does not parse; sema errors leave cs->errs populated but
+ * still return the partially annotated module. from_dir anchors quoted
+ * imports (may be NULL). */
+ModuleInfo *cs_analyze_string(CompileSession *cs, const char *name,
+                              const char *source, const char *from_dir);
+
 #endif

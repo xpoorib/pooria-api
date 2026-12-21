@@ -26,7 +26,7 @@ CORE_SRC = src/common.c src/source.c src/lexer.c src/type.c src/parser.c \
            src/sema.c src/codegen.c src/lower.c src/bc.c \
            src/format.c src/verify.c src/value.c src/gc.c src/vm.c \
            src/natives.c src/stdlib_gen.c src/compile.c src/disasm.c \
-           src/cmd_test.c src/fmt.c
+           src/cmd_test.c src/fmt.c src/semquery.c
 
 CLI_SRC  = src/cli.c src/repl.c src/sdk.c
 
@@ -55,7 +55,7 @@ MBEDTLS_LIB  = build/libmbedtls.a
 # POORIA ecosystem: native extensions (ext/*.c) and vendored backends.
 EXT_SRC  = ext/runtime.c ext/fs_ext.c ext/async_ext.c ext/crypto_ext.c \
            ext/db_ext.c ext/db_sqlite.c ext/net_ext.c ext/web_ext.c \
-           ext/web_server.c ext/ui_ext.c ext/sys_ext.c
+           ext/web_server.c ext/ui_ext.c ext/sys_ext.c ext/sem_ext.c
 BACKEND_OBJS =
 BACKEND_LIBS = -lpthread
 EXT_DEFS = -DPOR_EXT_TLS -DPOR_EXT_SQLITE -DPOR_EXT_FS

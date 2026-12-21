@@ -1,0 +1,518 @@
+/* ext/sem_ext.c — semantic-query native for the POORIA API service
+ * (contract v2; see docs/API-SERVICE.md).
+ *
+ * ARCHITECTURE
+ *   `sem_request(req as Text) as Text` takes a JSON request, maintains a
+ *   small document store ({uri, version, text}), mirrors the synced
+ *   documents into a private scratch directory so the compiler's normal
+ *   `use` resolution finds them, and runs parse+sema analysis
+ *   (cs_analyze_string) against the entry document. Queries are answered
+ *   by src/semquery.c from the AST + sema annotations — never from text
+ *   search and never "nearest declaration".
+ *
+ * INCREMENTAL ANALYSIS
+ *   A CompileSession is reused while its fingerprint (entry uri + every
+ *   document version) holds; any version change rebuilds the analysis.
+ *   Identical requests are served from a small result cache. Both facts
+ *   are reported in `analysis` so clients can see what happened.
+ *
+ * MULTI-FILE
+ *   Every synced document is analyzed (entry first) into one session;
+ *   quoted imports resolve among the synced documents through the
+ *   scratch tree. Files outside the synced set must be synced too (the
+ *   API service can do that from disk) — otherwise `use` reports its
+ *   normal "cannot load module" error, which is surfaced honestly.
+ *
+ * THREADING
+ *   The VM is single-threaded and every native runs to completion, so
+ *   the static state below is safe.
+ */
+
+#include "pooria.h"
+
+#include "compile.h"
+#include "json.h"
+#include "semquery.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#define SEM_MKDIR(p) _mkdir(p)
+#define SEM_GETPID() _getpid()
+#else
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#define SEM_MKDIR(p) mkdir((p), 0777)
+#define SEM_GETPID() getpid()
+#endif
+
+#define SEM_API 2
+#define SEM_MAX_DOCS 128
+#define SEM_RING 16
+
+typedef struct {
+  char *uri;
+  char *path;    /* scratch path == analysis key */
+  long version;
+  char *text;
+} SemDoc;
+
+typedef struct {
+  char *key;     /* full request text */
+  char *resp;    /* stored response JSON */
+} SemRingEnt;
+
+static SemDoc g_docs[SEM_MAX_DOCS];
+static int g_ndocs;
+static char g_root[1024];
+static char g_scratch[1024];
+static int g_scratch_ready;
+
+static CompileSession g_cs;
+static int g_cs_live;
+static char g_fp[2048];       /* current session fingerprint */
+static char g_last_fp[2048];  /* fingerprint the session was built for */
+static SemRingEnt g_ring[SEM_RING];
+static int g_ring_at;
+static long g_nqueries, g_nrebuilds, g_ncache_hits;
+
+/* ---- small helpers ---------------------------------------------------- */
+
+static char *sem_strdup(const char *s) {
+  size_t n = strlen(s);
+  char *p = malloc(n + 1);
+  if (!p) abort();
+  memcpy(p, s, n + 1);
+  return p;
+}
+
+static void sem_dirname(const char *path, char *out, size_t outsz) {
+  const char *slash = strrchr(path, '/');
+  if (!slash) {
+    snprintf(out, outsz, ".");
+    return;
+  }
+  size_t n = (size_t)(slash - path);
+  if (n == 0) {
+    snprintf(out, outsz, "/");
+    return;
+  }
+  if (n >= outsz) n = outsz - 1;
+  memcpy(out, path, n);
+  out[n] = 0;
+}
+
+static void sem_mkdir_p(const char *path) {
+  char buf[1200];
+  snprintf(buf, sizeof buf, "%s", path);
+  for (char *p = buf + 1; *p; p++) {
+    if (*p == '/') {
+      *p = 0;
+      SEM_MKDIR(buf);
+      *p = '/';
+    }
+  }
+  SEM_MKDIR(buf);
+}
+
+static void sem_scratch_init(void) {
+  if (g_scratch_ready) return;
+  const char *tmp = getenv("TMPDIR");
+  if (!tmp || !*tmp) tmp = getenv("TEMP");
+  if (!tmp || !*tmp) tmp = getenv("TMP");
+  if (!tmp || !*tmp) tmp = "/tmp";
+  snprintf(g_scratch, sizeof g_scratch, "%s/por-sem-%d", tmp,
+           (int)SEM_GETPID());
+  sem_mkdir_p(g_scratch);
+  g_scratch_ready = 1;
+}
+
+/* ---- document store --------------------------------------------------- */
+
+static SemDoc *doc_find(const char *uri) {
+  for (int i = 0; i < g_ndocs; i++)
+    if (strcmp(g_docs[i].uri, uri) == 0) return &g_docs[i];
+  return NULL;
+}
+
+/* Map a client uri to its scratch path (analysis key). */
+static void uri_to_path(const char *uri, char *out, size_t outsz) {
+  const char *p = uri;
+  if (strncmp(p, "file://", 7) == 0) p += 7;
+  const char *rel = p;
+  if (g_root[0] && strncmp(p, g_root, strlen(g_root)) == 0) {
+    rel = p + strlen(g_root);
+    while (*rel == '/' || *rel == '\\') rel++;
+  }
+  if (!*rel) rel = "untitled.por";
+  while (*rel == '/' || *rel == '\\') rel++;
+  /* sanitize drive letters / separators into portable file names */
+  char clean[900];
+  size_t j = 0;
+  for (size_t i = 0; rel[i] && j + 1 < sizeof clean; i++)
+    clean[j++] = (rel[i] == ':' || rel[i] == '\\') ? '_' : rel[i];
+  clean[j] = 0;
+  snprintf(out, outsz, "%s/%s", g_scratch, clean);
+}
+
+static void write_scratch(const SemDoc *d) {
+  char dir[1200];
+  sem_dirname(d->path, dir, sizeof dir);
+  sem_mkdir_p(dir);
+  FILE *f = fopen(d->path, "wb");
+  if (!f) return;
+  fwrite(d->text, 1, strlen(d->text), f);
+  fclose(f);
+}
+
+/* ---- session fingerprint & analysis ----------------------------------- */
+
+static void build_fp(const char *entry_uri) {
+  /* entry uri + every document, sorted by uri for stability. The
+   * fingerprint hashes document CONTENT (FNV-1a) plus the client
+   * version, so identical text always reuses the session even when
+   * clients send fresh version numbers. */
+  SemDoc *sorted[SEM_MAX_DOCS];
+  int n = g_ndocs;
+  for (int i = 0; i < n; i++) sorted[i] = &g_docs[i];
+  for (int i = 1; i < n; i++) {
+    SemDoc *x = sorted[i];
+    int j = i - 1;
+    while (j >= 0 && strcmp(sorted[j]->uri, x->uri) > 0) {
+      sorted[j + 1] = sorted[j];
+      j--;
+    }
+    sorted[j + 1] = x;
+  }
+  int off = snprintf(g_fp, sizeof g_fp, "%s", entry_uri ? entry_uri : "");
+  for (int i = 0; i < n && off >= 0 && off < (int)sizeof g_fp - 2; i++) {
+    unsigned long long h = 1469598103934665603ULL;
+    for (const char *p = sorted[i]->text ? sorted[i]->text : ""; *p; p++) {
+      h ^= (unsigned char)*p;
+      h *= 1099511628211ULL;
+    }
+    off += snprintf(g_fp + off, sizeof g_fp - (size_t)off, "|%s#%ld#%llx",
+                    sorted[i]->uri, sorted[i]->version, h);
+  }
+}
+
+static int module_loaded(CompileSession *cs, const char *path) {
+  for (int i = 0; i < cs->modules.len; i++) {
+    ModuleInfo *m = cs->modules.items[i];
+    if (m->path && strcmp(m->path, path) == 0) return 1;
+  }
+  return 0;
+}
+
+static int analyze_all(const char *entry_uri, char *err, size_t errsz) {
+  SemDoc *entry = doc_find(entry_uri);
+  if (!entry) {
+    snprintf(err, errsz, "document not synced: %s", entry_uri);
+    return -1;
+  }
+  if (g_cs_live) {
+    cs_free(&g_cs);
+    g_cs_live = 0;
+  }
+  cs_init(&g_cs);
+  g_cs_live = 1;
+
+  /* entry first, then every other synced document (skipping modules
+   * the imports already pulled in) */
+  for (int pass = 0; pass < 2; pass++) {
+    for (int i = 0; i < g_ndocs; i++) {
+      SemDoc *d = &g_docs[i];
+      int is_entry = (d == entry);
+      if ((pass == 0) != is_entry) continue;
+      if (module_loaded(&g_cs, d->path)) continue;
+      char dir[1200];
+      sem_dirname(d->path, dir, sizeof dir);
+      cs_analyze_string(&g_cs, d->path, d->text, dir);
+    }
+  }
+  return 0;
+}
+
+/* ---- diagnostics / versions ------------------------------------------- */
+
+static const char *path_to_uri(const char *path) {
+  if (!path) return "";
+  for (int i = 0; i < g_ndocs; i++)
+    if (g_docs[i].path && strcmp(g_docs[i].path, path) == 0)
+      return g_docs[i].uri;
+  return path; /* unsynced dependency: its analysis key as honest pseudo-uri */
+}
+
+static void add_diagnostics(Json *root) {
+  Json *arr = json_arr();
+  for (int i = 0; i < g_cs.errs.len; i++) {
+    Diag *dg = &g_cs.errs.items[i];
+    Json *o = json_obj();
+    json_obj_set(o, "uri", json_str(path_to_uri(dg->file)));
+    json_obj_set(o, "line", json_num(dg->line > 0 ? dg->line - 1 : 0));
+    json_obj_set(o, "col", json_num(dg->col > 0 ? dg->col - 1 : 0));
+    json_obj_set(o, "message", json_str(dg->msg ? dg->msg : ""));
+    json_arr_push(arr, o);
+  }
+  json_obj_set(root, "diagnostics", arr);
+}
+
+static void add_versions(Json *root) {
+  Json *o = json_obj();
+  for (int i = 0; i < g_ndocs; i++)
+    json_obj_set(o, g_docs[i].uri, json_num((double)g_docs[i].version));
+  json_obj_set(root, "versions", o);
+}
+
+/* ---- result cache ----------------------------------------------------- */
+
+static char *ring_lookup(const char *key) {
+  for (int i = 0; i < SEM_RING; i++)
+    if (g_ring[i].key && strcmp(g_ring[i].key, key) == 0)
+      return g_ring[i].resp;
+  return NULL;
+}
+
+static void ring_store(const char *key, const char *resp) {
+  SemRingEnt *e = &g_ring[g_ring_at];
+  g_ring_at = (g_ring_at + 1) % SEM_RING;
+  free(e->key);
+  free(e->resp);
+  e->key = sem_strdup(key);
+  e->resp = sem_strdup(resp);
+}
+
+/* ---- request handling ------------------------------------------------- */
+
+static Json *err_json(const char *op, const char *msg) {
+  Json *o = json_obj();
+  json_obj_set(o, "ok", json_bool(0));
+  json_obj_set(o, "api", json_num(SEM_API));
+  json_obj_set(o, "op", json_str(op ? op : ""));
+  json_obj_set(o, "error", json_str(msg));
+  return o;
+}
+
+/* Steal `key`'s value out of an object (so json_free of the container
+ * does not free the stolen node). */
+static Json *obj_steal(Json *o, const char *key) {
+  if (!o || o->kind != JSON_OBJ) return NULL;
+  for (int i = 0; i < o->u.obj.len; i++) {
+    if (strcmp(o->u.obj.keys[i], key) == 0) {
+      Json *v = o->u.obj.vals[i];
+      o->u.obj.vals[i] = json_new(JSON_NULL);
+      return v;
+    }
+  }
+  return NULL;
+}
+
+static void apply_doc_updates(Json *j) {
+  Json *docs = json_obj_get(j, "documents");
+  if (docs && docs->kind == JSON_ARR) {
+    for (int i = 0; i < docs->u.arr.len && g_ndocs < SEM_MAX_DOCS; i++) {
+      Json *d = docs->u.arr.items[i];
+      if (!d || d->kind != JSON_OBJ) continue;
+      const char *uri = json_get_str(d, "uri", NULL);
+      const char *text = json_get_str(d, "text", NULL);
+      if (!uri || !text) continue;
+      long version = (long)json_get_num(d, "version", 0);
+      SemDoc *slot = doc_find(uri);
+      size_t pathsz = strlen(uri) + strlen(g_scratch) + 64;
+      if (!slot) {
+        slot = &g_docs[g_ndocs++];
+        slot->uri = sem_strdup(uri);
+        slot->path = malloc(pathsz);
+        if (!slot->path) abort();
+        slot->text = NULL;
+        slot->version = 0;
+      }
+      free(slot->text);
+      slot->text = sem_strdup(text);
+      slot->version = version;
+      uri_to_path(uri, slot->path, pathsz);
+      write_scratch(slot);
+    }
+  }
+  Json *rm = json_obj_get(j, "remove");
+  if (rm && rm->kind == JSON_ARR) {
+    for (int i = 0; i < rm->u.arr.len; i++) {
+      Json *e = rm->u.arr.items[i];
+      if (!e || e->kind != JSON_STR) continue;
+      for (int k = 0; k < g_ndocs; k++) {
+        if (strcmp(g_docs[k].uri, e->u.str) != 0) continue;
+        free(g_docs[k].uri);
+        free(g_docs[k].path);
+        free(g_docs[k].text);
+        g_docs[k] = g_docs[--g_ndocs];
+        k--;
+      }
+    }
+  }
+}
+
+static Json *handle_request(const char *req, int reqlen, const char *reqkey) {
+  char perr[256];
+  Json *j = json_parse(req, (size_t)reqlen, perr, sizeof perr);
+  if (!j || j->kind != JSON_OBJ) {
+    json_free(j);
+    return err_json("", "invalid JSON request");
+  }
+  const char *op = json_get_str(j, "op", "");
+  g_nqueries++;
+
+  /* result cache: exact request match (pure function of the input) */
+  if (strcmp(op, "sync") != 0 && strcmp(op, "ping") != 0 &&
+      strcmp(op, "stats") != 0) {
+    char *hit = ring_lookup(reqkey);
+    if (hit) {
+      g_ncache_hits++;
+      Json *cached = json_parse(hit, strlen(hit), NULL, 0);
+      if (cached) {
+        /* replayed result: report it as cached */
+        Json *ap = json_obj_get(cached, "analysis");
+        if (ap && ap->kind == JSON_OBJ)
+          json_obj_set(ap, "cached", json_bool(1));
+        json_free(j);
+        return cached;
+      }
+    }
+  }
+
+  const char *root = json_get_str(j, "root", NULL);
+  if (root && *root) snprintf(g_root, sizeof g_root, "%s", root);
+  apply_doc_updates(j);
+
+  Json *resp;
+
+  if (strcmp(op, "ping") == 0) {
+    resp = json_obj();
+    json_obj_set(resp, "ok", json_bool(1));
+    Json *p = json_obj();
+    json_obj_set(p, "engine", json_str("pooria-ast-sema"));
+    json_obj_set(p, "api", json_num(SEM_API));
+    json_obj_set(p, "docs", json_num(g_ndocs));
+    json_obj_set(resp, "payload", p);
+  } else if (strcmp(op, "stats") == 0) {
+    resp = json_obj();
+    json_obj_set(resp, "ok", json_bool(1));
+    Json *p = json_obj();
+    json_obj_set(p, "queries", json_num((double)g_nqueries));
+    json_obj_set(p, "rebuilds", json_num((double)g_nrebuilds));
+    json_obj_set(p, "cache_hits", json_num((double)g_ncache_hits));
+    json_obj_set(p, "docs", json_num(g_ndocs));
+    json_obj_set(p, "session_live", json_num(g_cs_live));
+    json_obj_set(resp, "payload", p);
+  } else if (strcmp(op, "sync") == 0) {
+    resp = json_obj();
+    json_obj_set(resp, "ok", json_bool(1));
+    Json *p = json_obj();
+    json_obj_set(p, "docs", json_num(g_ndocs));
+    json_obj_set(resp, "payload", p);
+    add_versions(resp);
+  } else {
+    /* query ops need an entry document + analysis */
+    const char *uri = json_get_str(j, "uri", NULL);
+    if (!uri) {
+      resp = err_json(op, "missing 'uri'");
+      goto done;
+    }
+    build_fp(uri);
+    int fresh = 0;
+    if (!g_cs_live || strcmp(g_fp, g_last_fp) != 0) {
+      char aerr[512];
+      if (analyze_all(uri, aerr, sizeof aerr) != 0) {
+        resp = err_json(op, aerr);
+        goto done;
+      }
+      snprintf(g_last_fp, sizeof g_last_fp, "%s", g_fp);
+      g_nrebuilds++;
+      fresh = 1;
+    }
+
+    /* uri map: scratch path -> client uri */
+    SemqUriMap map[SEM_MAX_DOCS];
+    for (int i = 0; i < g_ndocs; i++) {
+      map[i].path = g_docs[i].path;
+      map[i].uri = g_docs[i].uri;
+    }
+
+    const char *qop = (strcmp(op, "symbols") == 0) ? "model" : op;
+    SemDoc *entry = doc_find(uri);
+    const char *entry_path = entry ? entry->path : uri;
+    int line = (int)json_get_num(j, "line", 0);
+    int col = (int)json_get_num(j, "col", 0);
+    const char *prefix = json_get_str(j, "prefix", "");
+    const char *new_name = json_get_str(j, "new_name", "");
+
+    char *qjson = semq_query(&g_cs, qop, map, g_ndocs, entry_path, line, col,
+                             prefix, new_name);
+    Json *q = json_parse(qjson, strlen(qjson), NULL, 0);
+    semq_free(qjson);
+
+    resp = json_obj();
+    json_obj_set(resp, "ok", json_bool(1));
+    if (q && q->kind == JSON_OBJ) {
+      json_obj_set(resp, "engine",
+                   json_str(json_get_str(q, "engine", "sema")));
+      Json *payload = obj_steal(q, "payload");
+      json_obj_set(resp, "payload", payload ? payload : json_obj());
+    } else {
+      json_obj_set(resp, "engine", json_str("parse"));
+      json_obj_set(resp, "payload", json_obj());
+    }
+    json_free(q);
+    {
+      Json *an = json_obj();
+      json_obj_set(an, "cached", json_bool(!fresh));
+      add_versions(an);
+      json_obj_set(resp, "analysis", an);
+    }
+    add_diagnostics(resp);
+  }
+
+done:
+  json_obj_set(resp, "api", json_num(SEM_API));
+  json_obj_set(resp, "op", json_str(op));
+  json_free(j);
+  return resp;
+}
+
+/* ---- native entry point ----------------------------------------------- */
+
+static Value n_sem_request(VM *vm, Value *a, int argc) {
+  Value reqv = POR_ARG_TEXT(vm, a, argc, 0, "sem_request");
+  if (por_has_error(vm)) return val_nil();
+  int reqlen = 0;
+  char *req = por_text_dup(reqv, &reqlen); /* NUL-terminated copy */
+  if (!req) {
+    por_throw_msg(vm, "fault", "sem_request: out of memory");
+    return val_nil();
+  }
+  sem_scratch_init();
+
+  Json *resp = handle_request(req, reqlen, req);
+  char *out = json_dump(resp, 0);
+  json_free(resp);
+  if (!out) {
+    free(req);
+    por_throw_msg(vm, "fault", "sem_request: out of memory");
+    return val_nil();
+  }
+  /* populate the result cache (lookups already skip sync/ping/stats) */
+  ring_store(req, out);
+  free(req);
+  Value v = por_text(vm, out, (int)strlen(out));
+  free(out);
+  return v;
+}
+
+int por_ext_sem_register(int abi) {
+  if (abi != POR_EXT_ABI) return -1;
+  return por_register("sem_request", n_sem_request, 1);
+}

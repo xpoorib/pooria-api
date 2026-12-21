@@ -31,6 +31,7 @@ use Collections.
 use Math.
 use Database.
 use "envelope.por".
+use "lsp.por".
 
 # Read a non-negative Int from the environment (fallback on garbage).
 function env_int(name as Text, fallback as Int) as Int
@@ -132,20 +133,51 @@ function compile_job(kind as Text, source as Text, timeout_ms as Int) as Map[Any
   }.
 end
 
-# Non-empty diagnostic lines of a check job (stdout carries the OK line,
-# stderr the diagnostics).
-function check_diagnostics(res as Map[Any, Any], ok as Bool) as List[Any]
-  let lines be [].
-  let all as List[Any] be Strings.split(to_text(res["stdout"]) + "\n" + to_text(res["stderr"]), "\n").
-  for ln in all do
-    let line be Strings.trim(to_text(ln)).
-    if Strings.length(line) > 0 then
-      if not (ok and Strings.contains(line, ": OK (")) then
-        Collections.push(lines, line).
-      end
+# Run `por fmt` on `source`: the formatter rewrites the scratch file in
+# place; read it back. Returns {ok, source, diagnostics, timed_out}.
+function format_job(source as Text, timeout_ms as Int) as Map[Any, Any]
+  let file be scratch + "/fmt-" + to_text(System.pid()) + "-" + to_text(Time.now()) + ".por".
+  Files.write(file, source).
+  let exit_code be -1.
+  let err be "".
+  let timed_out be false.
+  attempt
+    let r be System.exec_opts([por_bin, "fmt", file], {"timeout_ms": timeout_ms}).
+    set exit_code to r.code.
+    set err to r.stderr.
+  rescue e as Error
+    let msg be App.error_message(e).
+    if Strings.contains(msg, "timed out") then
+      set timed_out to true.
+    else
+      set err to msg.
     end
   end
-  return lines.
+  set err to Strings.replace(err, file, "<source>").
+  let formatted be source.
+  let diags be [].
+  let fmt_ok be exit_code == 0 and Files.exists(file).
+  if timed_out then
+    Collections.push(diags, {"line": 0, "col": 0, "severity": "error",
+                             "message": "format timed out", "raw": "",
+                             "parsed": false}).
+  end
+  if not timed_out and fmt_ok then
+    set formatted to Files.read(file).
+  end
+  if not timed_out and not fmt_ok then
+    set diags to lsp.parse_check_output("", err, false).
+    if len(diags) == 0 then
+      Collections.push(diags, {"line": 0, "col": 0, "severity": "error",
+                               "message": "format failed (exit " + to_text(exit_code) + ")",
+                               "raw": "", "parsed": false}).
+    end
+  end
+  if Files.exists(file) then
+    Files.remove(file).
+  end
+  return {"ok": exit_code == 0 and not timed_out, "source": formatted,
+          "diagnostics": diags, "timed_out": timed_out}.
 end
 
 # The stdlib module index as `por docs lib --json` (multi-document JSON:
@@ -162,20 +194,49 @@ function stdlib_modules() as List[Any]
   for m in mods do
     let mm as Map[Any, Any] be m.
     let fns be [].
+    let typs be [].
     let items as List[Any] be mm["items"].
     for it in items do
       let im as Map[Any, Any] be it.
+      # `por docs --json` lines are 1-based; every API coordinate is 0-based.
+      let dline be -1.
+      if Collections.has(im, "line") then
+        set dline to to_int(to_text(im["line"])) - 1.
+      end
+      let entry be {"name": to_text(im["name"]),
+                    "signature": to_text(im["signature"]),
+                    "doc": to_text(im["doc"]),
+                    "line": dline}.
       if to_text(im["kind"]) == "function" then
-        Collections.push(fns, {"name": to_text(im["name"]), "signature": to_text(im["signature"])}).
+        Collections.push(fns, entry).
+      end
+      if to_text(im["kind"]) == "type" then
+        Collections.push(typs, entry).
       end
     end
     Collections.push(out, {
       "name": to_text(mm["module"]),
       "source": to_text(mm["source"]),
-      "functions": fns
+      "functions": fns,
+      "types": typs
     }).
   end
   return out.
+end
+
+# Stdlib index cached at boot (AFTER stdlib_modules is defined — top
+# level runs sequentially): /api/completion, /api/hover, /api/signature,
+# /api/definition and /api/symbols/search serve it without a compiler
+# round-trip per keystroke. Empty when exec is off or the probe failed
+# (those endpoints then degrade to document-local analysis; /api/modules
+# still re-runs `por docs` on demand as before).
+let stdlib_cache as List[Any] be [].
+if can_exec then
+  attempt
+    set stdlib_cache to stdlib_modules().
+  rescue e as Error
+    set stdlib_cache to [].
+  end
 end
 
 # ---- application ----------------------------------------------------------
@@ -250,6 +311,9 @@ end).
 App.get(app, "/api/modules", function(ctx as Map[Any, Any]) as Any
   if not require_exec() then
     return exec_disabled().
+  end
+  if len(stdlib_cache) > 0 then
+    return envelope.ok(200, stdlib_cache).
   end
   return envelope.ok(200, stdlib_modules()).
 end).
@@ -392,7 +456,141 @@ App.post(app, "/api/check", function(ctx as Map[Any, Any]) as Any
   end
   let res be compile_job("check", to_text(data["source"]), run_timeout).
   let ok be to_int(to_text(res["exit_code"])) == 0.
-  return envelope.ok(200, {"ok": ok, "diagnostics": check_diagnostics(res, ok)}).
+  let diags be lsp.parse_check_output(to_text(res["stdout"]), to_text(res["stderr"]), ok).
+  return envelope.ok(200, {"ok": ok, "diagnostics": diags}).
+end).
+
+# ---- language intelligence (LSP surface for pooria-lsp) -------------------
+# Coordinates are 0-based everywhere (see GET /api/capabilities). The
+# analysis-only endpoints never fork the compiler: they read the boot
+# stdlib cache plus the submitted document. docs/API-SERVICE.md maps
+# every LSP feature to its endpoint.
+
+function pos_rules() as Map[Any, Any]
+  return {"source": ["required", "text", "maxlen:200000"],
+          "line": ["required", "int", "min:0"],
+          "col": ["required", "int", "min:0"]}.
+end
+
+App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
+  return envelope.ok(200, {
+    "api": "1",
+    "language": {"name": "pooria", "version": runtime_version},
+    "coordinates": {"position_encoding": "utf-8-bytes",
+                    "line_base": 0, "col_base": 0},
+    "features": {
+      "diagnostics": {"endpoint": "/api/check", "method": "POST"},
+      "completion": {"endpoint": "/api/completion", "method": "POST"},
+      "hover": {"endpoint": "/api/hover", "method": "POST"},
+      "signatureHelp": {"endpoint": "/api/signature", "method": "POST"},
+      "documentSymbol": {"endpoint": "/api/symbols", "method": "POST"},
+      "definition": {"endpoint": "/api/definition", "method": "POST"},
+      "references": {"endpoint": "/api/references", "method": "POST"},
+      "rename": {"endpoint": "/api/rename", "method": "POST"},
+      "formatting": {"endpoint": "/api/format", "method": "POST"},
+      "codeAction": {"endpoint": "/api/code_actions", "method": "POST"},
+      "workspaceSymbol": {"endpoint": "/api/symbols/search", "method": "GET"},
+      "client_side": ["semanticTokens", "documentHighlight", "foldingRange",
+                      "inlayHints", "crossFileReferences"]
+    },
+    "keywords": lsp.keywords(),
+    "prelude": lsp.prelude_entries(),
+    "builtin_types": lsp.builtin_types(),
+    "limits": {"source_max_chars": 200000, "completion_items_max": 200,
+               "search_results_max": 100,
+               "references_scope": "current document",
+               "resolution": "nearest-declaration heuristic, not full scope analysis"}
+  }).
+end).
+
+App.post(app, "/api/completion", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, pos_rules()).
+  return envelope.ok(200, lsp.completion(stdlib_cache, to_text(data["source"]),
+                                         data["line"], data["col"])).
+end).
+
+App.post(app, "/api/hover", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, pos_rules()).
+  return envelope.ok(200, lsp.hover(stdlib_cache, to_text(data["source"]),
+                                    data["line"], data["col"])).
+end).
+
+App.post(app, "/api/signature", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, pos_rules()).
+  return envelope.ok(200, lsp.signature_help(stdlib_cache, to_text(data["source"]),
+                                             data["line"], data["col"])).
+end).
+
+App.post(app, "/api/symbols", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
+  return envelope.ok(200, lsp.document_symbols(to_text(data["source"]))).
+end).
+
+App.post(app, "/api/definition", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, pos_rules()).
+  return envelope.ok(200, lsp.definition(stdlib_cache, to_text(data["source"]),
+                                         data["line"], data["col"])).
+end).
+
+App.post(app, "/api/references", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, pos_rules()).
+  return envelope.ok(200, lsp.references(to_text(data["source"]),
+                                         data["line"], data["col"])).
+end).
+
+App.post(app, "/api/rename", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"],
+                              "line": ["required", "int", "min:0"],
+                              "col": ["required", "int", "min:0"],
+                              "new_name": ["required", "text", "maxlen:64"]}).
+  let r be lsp.rename_edits(to_text(data["source"]), data["line"], data["col"],
+                            to_text(data["new_name"])).
+  if r["ok"] == false then
+    App.fail("fault", to_text(r["reason"])).
+  end
+  return envelope.ok(200, r).
+end).
+
+App.post(app, "/api/format", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
+  if not require_exec() then
+    return exec_disabled().
+  end
+  let r be format_job(to_text(data["source"]), run_timeout).
+  return envelope.ok(200, {"ok": r["ok"], "source": r["source"],
+                           "diagnostics": r["diagnostics"]}).
+end).
+
+App.post(app, "/api/code_actions", function(ctx as Map[Any, Any]) as Any
+  let data be App.ctx_json(ctx).
+  App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
+  let diags be [].
+  if Web.has_key(data, "diagnostics") then
+    if type_of(data["diagnostics"]) != "List" then
+      App.fail("fault", "diagnostics must be a list").
+    end
+    set diags to data["diagnostics"].
+  end
+  return envelope.ok(200, {"actions": lsp.code_actions(stdlib_cache,
+                                                       to_text(data["source"]), diags)}).
+end).
+
+App.get(app, "/api/symbols/search", function(ctx as Map[Any, Any]) as Any
+  let q be Strings.trim(App.ctx_query_get(ctx, "q", "")).
+  if q == "" then
+    App.fail("fault", "query parameter 'q' is required").
+  end
+  let rows be App.model_query(programs, "ORDER BY id", no_params).
+  return envelope.ok(200, {"query": q,
+                           "results": lsp.search_symbols(stdlib_cache, rows, q)}).
 end).
 
 # ---- serve ----------------------------------------------------------------

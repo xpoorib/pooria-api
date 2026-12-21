@@ -2,7 +2,12 @@
 
 A REST API dedicated to the POORIA language: POORIA programs talk to it
 over HTTP (`client.por`), it persists to SQLite and runs `por check` /
-`por run` / `por docs` jobs on demand.
+`por run` / `por docs` / `por fmt` jobs on demand. It also exposes the
+full language-intelligence surface an LSP server needs (completion,
+hover, signature help, definition, references, rename, symbols, code
+actions, symbol search, structured diagnostics) — start at
+`GET /api/capabilities`; the intended consumer is
+[pooria-lsp](https://github.com/xpoorib/pooria-lsp).
 
 ```sh
 # from the repository root

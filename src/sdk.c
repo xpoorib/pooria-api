@@ -266,6 +266,15 @@ int sdk_serve(int argc, char **argv) {
 
 /* ---- por docs --------------------------------------------------------------- */
 
+/* 1-based line of `pos` inside `src` (JSON docs carry declaration
+ * positions for editor tooling: the API converts them to 0-based). */
+static int docs_line_of(const char *src, const char *pos) {
+  int n = 1;
+  for (const char *q = src; q < pos && *q; q++)
+    if (*q == '\n') n++;
+  return n;
+}
+
 static int docs_one_file(const char *path, FILE *out, int as_json) {
   size_t len = 0;
   char *src = fs_read_file(path, &len);
@@ -331,7 +340,8 @@ static int docs_one_file(const char *path, FILE *out, int as_json) {
         if (as_json) {
           if (!first) fprintf(out, ",\n");
           first = 0;
-          fprintf(out, "    {\"kind\": \"%s\", \"name\": \"%s\", \"signature\": \"", kind, name);
+          fprintf(out, "    {\"kind\": \"%s\", \"name\": \"%s\", \"line\": %d, \"signature\": \"",
+                  kind, name, docs_line_of(src, line));
           for (const char *x = sig; *x; x++) {
             if (*x == '"' || *x == '\\') fputc('\\', out);
             fputc(*x, out);

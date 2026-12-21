@@ -196,6 +196,7 @@ contains "api check envelope" 0 "OK" $POR check api/envelope.por
 contains "api check server" 0 "OK" $POR check api/server.por
 contains "api check client" 0 "OK" $POR check api/client.por
 contains "api check demo" 0 "OK" $POR check api/demo.por
+contains "api check lsp" 0 "OK" $POR check api/lsp.por
 
 # --- phase A: envelope protocol over real HTTP ------------------------------
 PORT_A=$((19780 + ($$ % 100)))
@@ -263,6 +264,133 @@ get_check "restart sees program" "$A2/api/programs" 200 '"name":"spin"'
 get_check "restart sees runs" "$A2/api/programs/2/runs" 200 '"timed_out":true'
 wait_or_kill "$SRV_A2" 20
 
+# --- phase L: the LSP surface for pooria-lsp -------------------------------
+# Completion/hover/signature/definition/references/rename/symbols/search
+# are pure analysis (no compiler fork); check/format still fork `por`.
+PORT_L=$((20180 + ($$ % 100)))
+SRV_L=$(start_server "$PORT_L" "$TMP/l.db")
+[ -n "$SRV_L" ] || { echo "api: FAIL could not start phase L server"; exit 1; }
+L="http://127.0.0.1:$PORT_L"
+
+get_check "capabilities" "$L/api/capabilities" 200 \
+  '"position_encoding":"utf-8-bytes"' '"signatureHelp"' \
+  '"documentSymbol"' '"client_side"' 'print(v as Any) as Void' \
+  '64-bit signed integer.'
+
+post_check "check structured" "$L/api/check" \
+  '{"source":"let x be = 2."}' 200 \
+  '"ok":false' '"severity":"error"' '"line":0' '"col":9' '"parsed":true' '<source>'
+post_check "check clean structured" "$L/api/check" '{"source":"print(42)."}' 200 \
+  '"ok":true' '"diagnostics":[]'
+
+post_check "completion member" "$L/api/completion" \
+  '{"source":"use Strings.\nlet x be Strings.","line":1,"col":17}' 200 \
+  '"context":"member"' '"label":"split"' '"module":"Strings"' \
+  '"function split(t as Text, sep as Text) as List[Any]"'
+post_check "completion keyword" "$L/api/completion" \
+  '{"source":"whi","line":0,"col":3}' 200 '"label":"while"' '"kind":"keyword"'
+post_check "completion after use" "$L/api/completion" \
+  '{"source":"use Str","line":0,"col":7}' 200 '"context":"use"' '"label":"Strings"'
+post_check "completion local decl" "$L/api/completion" \
+  '{"source":"function foo(a as Int) as Int\n  return a.\nend\nfo","line":3,"col":2}' 200 \
+  '"context":"default"' '"label":"foo"' '"kind":"function"'
+post_check "completion non-module member" "$L/api/completion" \
+  '{"source":"let x be 1.\nx.","line":1,"col":2}' 200 \
+  '"context":"member"' '"items":[]'
+post_check "completion missing col" "$L/api/completion" '{"source":"x","line":0}' 422 \
+  '"code":"validation"'
+post_check "completion negative line" "$L/api/completion" \
+  '{"source":"x","line":-1,"col":0}' 422 '"code":"validation"'
+
+post_check "hover stdlib" "$L/api/hover" \
+  '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
+  '"found":true' '"kind":"function"' '"module":"Strings"' \
+  '"signature":"function split(t as Text, sep as Text) as List[Any]"' \
+  '"source":"lib/Strings.por"'
+post_check "hover prelude" "$L/api/hover" '{"source":"print(1).","line":0,"col":0}' 200 \
+  '"kind":"prelude"' '"signature":"print(v as Any) as Void"' \
+  'Write v to stdout'
+post_check "hover local function" "$L/api/hover" \
+  '{"source":"function foo(a as Int) as Int\n  return a.\nend\nlet y be foo(1).","line":3,"col":10}' 200 \
+  '"kind":"function"' '"source":"<document>"' '"line":0'
+post_check "hover builtin type" "$L/api/hover" \
+  '{"source":"let x as Int be 1.","line":0,"col":9}' 200 \
+  '"kind":"builtinType"' '64-bit signed integer.'
+post_check "hover not found" "$L/api/hover" '{"source":"zzz.","line":0,"col":1}' 200 \
+  '"found":false'
+
+post_check "signature active 0" "$L/api/signature" \
+  '{"source":"use Strings.\nlet x be Strings.split(\"a b\", \" \").","line":1,"col":26}' 200 \
+  '"found":true' '"name":"split"' '"active_parameter":0'
+post_check "signature active 1" "$L/api/signature" \
+  '{"source":"use Strings.\nlet x be Strings.split(\"a b\", \" \").","line":1,"col":30}' 200 \
+  '"active_parameter":1'
+post_check "signature no call" "$L/api/signature" \
+  '{"source":"let x be 1.","line":0,"col":6}' 200 '"found":false'
+
+post_check "document symbols" "$L/api/symbols" \
+  '{"source":"# doc\nfunction foo(a as Int) as Int\n  return a.\nend\nlet counter be 0.\ntype Point be Int."}' 200 \
+  '"name":"foo"' '"kind":"function"' '"line":1' '"col":9' \
+  '"name":"counter"' '"kind":"variable"' '"name":"Point"' '"kind":"type"'
+post_check "symbols missing source" "$L/api/symbols" '{}' 422 '"code":"validation"'
+
+post_check "definition local" "$L/api/definition" \
+  '{"source":"function foo(a as Int) as Int\n  return a.\nend\nlet y be foo(1).","line":3,"col":10}' 200 \
+  '"found":true' '"source":"<document>"' '"line":0' '"col":9'
+post_check "definition stdlib" "$L/api/definition" \
+  '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
+  '"source":"lib/Strings.por"' '"kind":"function"'
+post_check "definition prelude" "$L/api/definition" '{"source":"print(1).","line":0,"col":0}' 200 \
+  '"found":true' '"kind":"prelude"' '"line":-1'
+post_check "definition not found" "$L/api/definition" \
+  '{"source":"qqq.","line":0,"col":1}' 200 '"found":false'
+
+post_check "references" "$L/api/references" \
+  '{"source":"print(1).\nprint(2).\n","line":0,"col":0}' 200 \
+  '"word":"print"' '"count":2' '"line":1'
+post_check "references none" "$L/api/references" \
+  '{"source":"1 + 1.","line":0,"col":2}' 200 '"count":0'
+
+post_check "rename ok" "$L/api/rename" \
+  '{"source":"print(1).\nprint(2).\n","line":0,"col":0,"new_name":"puts"}' 200 \
+  '"ok":true' '"new_name":"puts"' '"count":2' '"new_text":"puts"'
+post_check "rename digit name" "$L/api/rename" \
+  '{"source":"print(1).","line":0,"col":0,"new_name":"9x"}' 400 \
+  '"code":"bad_request"' 'identifier'
+post_check "rename no word" "$L/api/rename" \
+  '{"source":"1 + 1.","line":0,"col":2,"new_name":"x"}' 400 '"code":"bad_request"'
+
+post_check "format canonical" "$L/api/format" \
+  '{"source":"print(  1  ).\nlet  x  be  2."}' 200 \
+  '"ok":true' '"print(1).' 'let x be 2.'
+post_check "format syntax error" "$L/api/format" '{"source":"let x be = 1."}' 200 \
+  '"ok":false' '"severity":"error"' '"line":0' '<source>'
+post_check "format missing source" "$L/api/format" '{}' 422 '"code":"validation"'
+
+post_check "code action add use" "$L/api/code_actions" \
+  '{"source":"let x be Strings.upper(\"a\").","diagnostics":[{"message":"undefined name '"'"'Strings'"'"'","line":0,"col":11}]}' 200 \
+  "\"title\":\"Add 'use Strings.'\"" "\"new_text\":\"use Strings.\\n\""
+post_check "code action already imported" "$L/api/code_actions" \
+  '{"source":"use Strings.\nlet x be Strings.upper(\"a\").","diagnostics":[{"message":"undefined name '"'"'Strings'"'"'"}]}' 200 \
+  '"actions":[]'
+post_check "code action no diagnostics" "$L/api/code_actions" \
+  '{"source":"print(1).","diagnostics":[]}' 200 '"actions":[]'
+post_check "code action bad diagnostics" "$L/api/code_actions" \
+  '{"source":"print(1).","diagnostics":"x"}' 400 '"code":"bad_request"'
+
+get_check "modules carry doc and line" "$L/api/modules" 200 '"doc"' '"line":'
+
+post_check "create search program" "$L/api/programs" \
+  '{"name":"lsp-prog","source":"function alpha() as Int\n  return 1.\nend"}' 201 '"id":1'
+get_check "search stdlib" "$L/api/symbols/search?q=split" 200 \
+  '"module":"Strings"' '"name":"split"'
+get_check "search module" "$L/api/symbols/search?q=math" 200 '"kind":"module"' '"name":"Math"'
+get_check "search program decl" "$L/api/symbols/search?q=alpha" 200 \
+  '"source":"program:1"' '"name":"alpha"'
+get_check "search missing q" "$L/api/symbols/search" 400 '"code":"bad_request"'
+
+wait_or_kill "$SRV_L" 20
+
 # --- phase B: language -> API -> database through client.por + demo --------
 PORT_B=$((19980 + ($$ % 100)))
 SRV_B=$(start_server "$PORT_B" "$TMP/b.db")
@@ -294,6 +422,15 @@ post_check "disabled check" "$D/api/check" '{"source":"print(1)."}' 501 \
 get_check "disabled modules" "$D/api/modules" 501 '"code":"unsupported"'
 post_check "disabled create" "$D/api/programs" '{"name":"p","source":"print(1)."}' 201 '"id":1'
 post_check "disabled run" "$D/api/programs/1/run" '{}' 501 '"code":"unsupported"'
+# The analysis-only endpoints keep working without exec: keywords and
+# document-local analysis need no compiler; stdlib lookups degrade.
+get_check "disabled capabilities" "$D/api/capabilities" 200 '"features"'
+post_check "disabled completion" "$D/api/completion" \
+  '{"source":"whi","line":0,"col":3}' 200 '"label":"while"'
+post_check "disabled symbols" "$D/api/symbols" \
+  '{"source":"function f() as Int\n  return 1.\nend"}' 200 '"name":"f"'
+post_check "disabled format" "$D/api/format" '{"source":"print(1)."}' 501 '"code":"unsupported"'
+get_check "disabled search" "$D/api/symbols/search?q=f" 200 '"results"'
 wait_or_kill "$SRV_D" 20
 
 echo "api: $pass passed, $fail failed"

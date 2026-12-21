@@ -18,6 +18,14 @@ typedef struct {
   int expr_depth;  /* recursion guards: fail cleanly instead of overflowing
                       the C stack on adversarial/deeply-nested input */
   int block_depth;
+  /* position of the identifier token most recently consumed by take_name
+     (1-based); decl/member nodes copy it into name_line/name_col so the
+     model can report exact name ranges. */
+  int last_name_line, last_name_col;
+  /* exact positions of type-name tokens (annotations), arena-grown and
+     transferred to ModuleInfo.type_refs by compile_unit */
+  TypeRef *type_refs;
+  int n_type_refs;
 } Parser;
 
 void parser_init(Parser *p, const Source *src, Arena *a, DiagList *errs);

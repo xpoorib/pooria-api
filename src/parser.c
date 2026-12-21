@@ -47,8 +47,16 @@ static char *take_name(Parser *p) {
     return NULL;
   }
   char *s = arena_strdup(p->a, p->cur.s);
+  p->last_name_line = p->cur.line;
+  p->last_name_col = p->cur.col;
   advance(p);
   return s;
+}
+
+/* Copy the last take_name() position onto a name-carrying node. */
+static void name_pos(Parser *p, Node *n) {
+  n->name_line = p->last_name_line;
+  n->name_col = p->last_name_col;
 }
 
 static Node *nn(Parser *p, NodeKind k) {
@@ -60,6 +68,15 @@ static void *agrow(Arena *a, void *arr, int n, size_t elem) {
   void *q = arena_alloc(a, elem * (size_t)(n + 1));
   if (arr && n > 0) memcpy(q, arr, elem * (size_t)n);
   return q;
+}
+
+/* Record a type-name token (annotation) for semantic queries. */
+static void type_ref_add(Parser *p, const char *name, int line, int col) {
+  p->type_refs = agrow(p->a, p->type_refs, p->n_type_refs, sizeof(TypeRef));
+  p->type_refs[p->n_type_refs].name = name;
+  p->type_refs[p->n_type_refs].line = line;
+  p->type_refs[p->n_type_refs].col = col;
+  p->n_type_refs++;
 }
 
 static void list_push(Parser *p, Node ***arr, int *n, Node *item) {
@@ -76,6 +93,7 @@ static Type *parse_type(Parser *p) {
   }
   char *name = take_name(p);
   if (!name) return NULL;
+  type_ref_add(p, name, p->last_name_line, p->last_name_col);
   Type *t = type_named(p->a, name);
   if (accept(p, TK_LBRACKET)) {
     /* generic arguments: List[T], Map[K, V] */
@@ -111,6 +129,7 @@ static Node **parse_params(Parser *p, int *out_n) {
       Node *param = nn(p, N_PARAM);
       param->name = take_name(p);
       if (!param->name) return NULL;
+      name_pos(p, param);
       if (!expect(p, TK_AS, "'as' after parameter name")) return NULL;
       param->type = parse_type(p);
       if (!param->type) return NULL;
@@ -158,6 +177,7 @@ static Node *parse_primary(Parser *p) {
         /* record literal: Name { field: expr, ... } */
         Node *n = nn(p, N_RECLIT);
         n->name = name;
+        name_pos(p, n);
         advance(p); /* { */
         if (!check(p, TK_RBRACE)) {
           do {
@@ -176,6 +196,7 @@ static Node *parse_primary(Parser *p) {
       }
       Node *n = nn(p, N_IDENT);
       n->name = name;
+      name_pos(p, n);
       return n;
     }
     case TK_LPAREN: {
@@ -279,6 +300,7 @@ static Node *parse_postfix(Parser *p) {
       m->col = e->col;
       m->name = take_name(p);
       if (!m->name) return NULL;
+      name_pos(p, m);
       m->a = e;
       e = m;
     } else break;
@@ -420,6 +442,7 @@ static Node *parse_lvalue(Parser *p) {
   Node *base = nn(p, N_IDENT);
   base->name = take_name(p);
   if (!base->name) return NULL;
+  name_pos(p, base);
   Node *e = base;
   for (;;) {
     if (check(p, TK_LBRACKET)) {
@@ -439,6 +462,7 @@ static Node *parse_lvalue(Parser *p) {
       m->col = e->col;
       m->name = take_name(p);
       if (!m->name) return NULL;
+      name_pos(p, m);
       m->a = e;
       e = m;
     } else break;
@@ -458,6 +482,7 @@ static Node *parse_stmt(Parser *p) {
       advance(p);
       n->name = take_name(p);
       if (!n->name) return NULL;
+      name_pos(p, n);
       if (accept(p, TK_AS)) {
         n->type = parse_type(p);
         if (!n->type) return NULL;
@@ -539,6 +564,7 @@ static Node *parse_stmt(Parser *p) {
       if (accept(p, TK_IN)) {
         Node *n = nn(p, N_FORIN);
         n->name = var;
+        name_pos(p, n);
         n->a = parse_expr(p);
         if (!n->a) return NULL;
         if (!expect(p, TK_DO, "'do' after for iterable")) return NULL;
@@ -551,6 +577,7 @@ static Node *parse_stmt(Parser *p) {
       } else if (accept(p, TK_FROM)) {
         Node *n = nn(p, N_FORRANGE);
         n->name = var;
+        name_pos(p, n);
         n->a = parse_expr(p);
         if (!n->a) return NULL;
         if (!expect(p, TK_TO, "'to' in counted loop")) return NULL;
@@ -615,6 +642,7 @@ static Node *parse_stmt(Parser *p) {
         if (after.kind == TK_AS) {
           n->name = take_name(p);
           if (!n->name) return NULL;
+          name_pos(p, n);
           if (!expect(p, TK_AS, "'as' after rescue binding")) return NULL;
           n->type = parse_type(p);
           if (!n->type) return NULL;
@@ -635,6 +663,7 @@ static Node *parse_stmt(Parser *p) {
       Node *n = nn(p, N_FUNCDECL);
       n->name = take_name(p);
       if (!n->name) return NULL;
+      name_pos(p, n);
       n->items = parse_params(p, &n->n_items);
       if (!n->items && n->n_items != 0) return NULL;
       if (accept(p, TK_AS)) {
@@ -693,7 +722,10 @@ static Node *parse_item(Parser *p) {
       if (check(p, TK_IDENT)) {
         n->name = take_name(p);
         if (!n->name) return NULL;
+        name_pos(p, n);
       } else if (check(p, TK_STRING)) {
+        n->name_line = p->cur.line; /* path form: the string is the name */
+        n->name_col = p->cur.col;
         n->s = arena_strdup(p->a, p->cur.s);
         advance(p);
       } else {
@@ -708,12 +740,14 @@ static Node *parse_item(Parser *p) {
       advance(p);
       n->name = take_name(p);
       if (!n->name) return NULL;
+      name_pos(p, n);
       if (!expect(p, TK_LBRACE, "'{' after type name")) return NULL;
       if (!check(p, TK_RBRACE)) {
         do {
           Node *f = nn(p, N_PARAM); /* field: name + type */
           f->name = take_name(p);
           if (!f->name) return NULL;
+          name_pos(p, f);
           if (!expect(p, TK_AS, "'as' in field declaration")) return NULL;
           f->type = parse_type(p);
           if (!f->type) return NULL;
@@ -728,6 +762,7 @@ static Node *parse_item(Parser *p) {
       advance(p);
       n->name = take_name(p);
       if (!n->name) return NULL;
+      name_pos(p, n);
       n->items = parse_params(p, &n->n_items);
       if (!n->items && n->n_items != 0) return NULL;
       if (accept(p, TK_AS)) {

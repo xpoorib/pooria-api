@@ -44,6 +44,13 @@ struct RecordDef {
   ModuleInfo *owner;
 };
 
+/* A type-name token in an annotation (`x as Int`, `as List[T]`): the
+ * semantic-query walker indexes these as type references. */
+typedef struct {
+  const char *name;     /* borrowed from the parse arena */
+  int line, col;        /* 1-based token position */
+} TypeRef;
+
 /* Symbol information exported by a module to importers. */
 typedef enum { SYM_VALUE, SYM_FUNCTION, SYM_TYPE, SYM_MODULE } SymKind;
 typedef struct {
@@ -59,10 +66,16 @@ typedef struct {
 struct ModuleInfo {
   char *name;           /* display name ("Math", "helpers", "main") */
   char *path;           /* file path or NULL for stdlib/main */
+  struct Node *program; /* root of the analyzed AST (compiler sessions
+                           keep it alive for semantic queries; NULL when
+                           the module was loaded without analysis) */
   Sym *syms;
   int n_syms;
   int module_idx;       /* index in the image module table */
   int n_globals;        /* global slot count */
+  TypeRef *type_refs;   /* annotation token positions (parse arena;
+                           semantic queries use them for type references) */
+  int n_type_refs;
 };
 
 /* ================= AST nodes ========================================== */
@@ -91,6 +104,10 @@ struct Node {
   const char *file;
 
   char *name;           /* ident/decl/member/use name */
+  int name_line, name_col; /* position of the NAME token itself (1-based);
+                              0 = not recorded, fall back to line/col.
+                              The node position of decl/member/ident nodes
+                              is the surrounding construct, not the name. */
   char *s;              /* string literal / use path */
   int64_t i;            /* int literal, bool value, misc */
   double n;             /* float literal */

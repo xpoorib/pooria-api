@@ -260,7 +260,7 @@ static int path_within(const char *root, const char *child) {
 /* forward */
 static ModuleInfo *compile_unit(CompileSession *cs, Source *src, const char *key,
                                 const char *display, const char *from_dir,
-                                ModuleInfo *reuse);
+                                ModuleInfo *reuse, int analyze_only);
 
 static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
                             const char *from_dir, int line, int col) {
@@ -374,7 +374,7 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
   free(file_text);
   free(src_name);
   char *dir = dir_of(src->name);
-  ModuleInfo *m = compile_unit(cs, src, key, display, dir, NULL);
+  ModuleInfo *m = compile_unit(cs, src, key, display, dir, NULL, 0);
   free(dir);
   free(key);
   return m;
@@ -384,13 +384,25 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
 
 static ModuleInfo *compile_unit(CompileSession *cs, Source *src, const char *key,
                                 const char *display, const char *from_dir,
-                                ModuleInfo *reuse) {
+                                ModuleInfo *reuse, int analyze_only) {
   Image *im = &cs->img;
   vec_push(&cs->loading, (void *)key);
 
   Parser p;
   parser_init(&p, src, &cs->a_round, &cs->errs);
   Node *prog = parse_program(&p);
+  if (!prog && analyze_only && p.at_eof) {
+    /* error-tolerant analysis of incomplete buffers (editor input):
+     * retry with a synthetic statement terminator so the parse can
+     * finish; positions of the real source are unchanged */
+    size_t n = src->len ? src->len : strlen(src->text);
+    char *grown = (char *)malloc(n + 3);
+    memcpy(grown, src->text, n);
+    memcpy(grown + n, "\n.", 3);
+    Source *src2 = source_from_string(src->name, grown);
+    parser_init(&p, src2, &cs->a_round, &cs->errs);
+    prog = parse_program(&p);
+  }
   if (!prog) {
     if (cs->loading.len > 0) cs->loading.len--;
     return NULL;
@@ -407,6 +419,9 @@ static ModuleInfo *compile_unit(CompileSession *cs, Source *src, const char *key
     mod->module_idx = -1;
   }
   if (!mod->path) mod->path = arena_strdup(&cs->a, key ? key : "");
+  mod->program = prog;               /* semantic queries walk the AST */
+  mod->type_refs = p.type_refs;      /* annotation token positions */
+  mod->n_type_refs = p.n_type_refs;
 
   SemaEnv env;
   memset(&env, 0, sizeof env);
@@ -423,6 +438,13 @@ static ModuleInfo *compile_unit(CompileSession *cs, Source *src, const char *key
       mod->n_syms = sym_snapshot;
       cs->next_global = mod->n_globals;
     }
+    if (analyze_only) {
+      /* error-tolerant analysis: keep the partially annotated module so
+       * queries can still answer from what sema established */
+      if (!reuse) vec_push(&cs->modules, mod);
+      if (cs->loading.len > 0) cs->loading.len--;
+      return mod;
+    }
     if (cs->loading.len > 0) cs->loading.len--;
     return NULL;
   }
@@ -432,6 +454,13 @@ static ModuleInfo *compile_unit(CompileSession *cs, Source *src, const char *key
   for (int i = 0; i < prog->n_items; i++)
     if (prog->items[i]->kind == N_TYPEDECL && prog->items[i]->rec)
       append_record(cs, prog->items[i]->rec);
+
+  if (analyze_only) {
+    /* parse + sema done; skip codegen, module image and finish() */
+    if (!reuse) vec_push(&cs->modules, mod);
+    if (cs->loading.len > 0) cs->loading.len--;
+    return mod;
+  }
 
   int init_proto = im->n_protos; /* codegen adds the init proto first */
   if (codegen_module(&env, prog, mod, im) != 0) {
@@ -490,7 +519,7 @@ Image *cs_compile_file(CompileSession *cs, const char *path, char **err) {
   free(name);
   char *dir = dir_of(path);
   char *key = por_strdup(path);
-  ModuleInfo *mod = compile_unit(cs, src, key, NULL, dir, NULL);
+  ModuleInfo *mod = compile_unit(cs, src, key, NULL, dir, NULL, 0);
   free(key);
   free(dir);
   if (!mod) {
@@ -505,13 +534,34 @@ Image *cs_compile_string(CompileSession *cs, const char *name,
   *err = NULL;
   Source *src = own_source(cs, source_from_string(name, source));
   char *key = por_strdup(name);
-  ModuleInfo *mod = compile_unit(cs, src, key, "main", cs->from_dir, NULL);
+  ModuleInfo *mod = compile_unit(cs, src, key, "main", cs->from_dir, NULL, 0);
   free(key);
   if (!mod) {
     *err = first_error(cs);
     return NULL;
   }
   return finish(cs, mod, err);
+}
+
+/* Analyze a string (parse + sema only): no codegen, no image, and
+ * error-tolerant — a sema failure still returns the partially annotated
+ * module with its diagnostics in cs->errs. Returns NULL only when the
+ * source does not parse at all. The module is registered in cs->modules
+ * and keeps its AST in ModuleInfo.program for semantic queries. */
+ModuleInfo *cs_analyze_string(CompileSession *cs, const char *name,
+                              const char *source, const char *from_dir) {
+  Source *src = own_source(cs, source_from_string(name, source));
+  char *key = por_strdup(name);
+  /* display name: basename without the .por suffix (diagnostics feel) */
+  char display_buf[256];
+  const char *base = strrchr(name, '/');
+  base = base ? base + 1 : name;
+  snprintf(display_buf, sizeof display_buf, "%s", base);
+  char *dot = strrchr(display_buf, '.');
+  if (dot && strcmp(dot, ".por") == 0) *dot = 0;
+  ModuleInfo *mod = compile_unit(cs, src, key, display_buf, from_dir, NULL, 1);
+  free(key);
+  return mod;
 }
 
 Image *cs_compile_snippet(CompileSession *cs, const char *source, char **err) {
@@ -524,13 +574,13 @@ Image *cs_compile_snippet(CompileSession *cs, const char *source, char **err) {
   Source *src = own_source(cs, source_from_string("<repl>", source));
   char *key = por_strdup("<repl>");
   if (!main_mod) {
-    main_mod = compile_unit(cs, src, key, "repl", cs->from_dir, NULL);
+    main_mod = compile_unit(cs, src, key, "repl", cs->from_dir, NULL, 0);
     free(key);
     if (!main_mod) { *err = first_error(cs); return NULL; }
     return finish(cs, main_mod, err);
   }
   /* subsequent snippets: reuse module info, symbols and global slots */
-  main_mod = compile_unit(cs, src, key, "repl", cs->from_dir, main_mod);
+  main_mod = compile_unit(cs, src, key, "repl", cs->from_dir, main_mod, 0);
   free(key);
   if (!main_mod) { *err = first_error(cs); return NULL; }
   return finish(cs, main_mod, err);

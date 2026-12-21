@@ -22,8 +22,10 @@ of the stack working together, not production hosting.
 | `api/client.por` | POORIA client library — the language → API connection |
 | `api/demo.por` | scripted tour through the client (golden transcript) |
 | `api/envelope.por` | `{ok,data}` / `{ok,error}` envelope helpers + error handler |
-| `api/lsp.por` | language intelligence: positions, declarations, completion, hover, signature, definition, references, rename, symbols, code actions, search, diagnostic parsing |
-| `tests/api.sh` | 89 checks: protocol, CRUD, jobs, LSP surface, demo, restart, 501 path |
+| `api/lsp.por` | language intelligence: positions, declarations, completion, hover, signature, definition, references, rename, symbols, code actions, search, diagnostic parsing (structural layer: signature/code actions/search + `use` completion) |
+| `api/sem.por` | semantic bridge: `sem_request` native (compiler AST + sema), v1-shape mapping, document sync |
+| `src/semquery.c`, `ext/sem_ext.c` | the compiler-side semantic query engine (occurrence/scope model, stable ids, incremental sessions) |
+| `tests/api.sh` | 102 checks: protocol, CRUD, jobs, LSP surface, semantic engine, demo, restart, 501 path |
 
 ## Run
 
@@ -111,35 +113,81 @@ should read at `initialize`. Feature mapping:
 | LSP feature | endpoint | notes |
 |---|---|---|
 | `textDocument/publishDiagnostics` | `POST /api/check` | real `por check`; `line`/`col` 0-based, `end` position = client-side |
-| `textDocument/completion` | `POST /api/completion` | `context` = `default` \| `member` (`Mod.`) \| `use`; items are keywords, prelude, builtin types, document declarations, stdlib modules/members |
-| `textDocument/hover` | `POST /api/hover` | stdlib docs come from `por docs` (boot cache); local declarations carry their `#` doc comment |
-| `textDocument/signatureHelp` | `POST /api/signature` | innermost call around the cursor (current line + up to 20 lines back), `active_parameter` = depth-0 comma count |
-| `textDocument/documentSymbol` | `POST /api/symbols` | flat list; nest children client-side by `indent` |
-| `textDocument/definition` | `POST /api/definition` | stdlib jumps carry `lib/X.por` + 0-based `line`; prelude/builtin types report `found:true, line:-1` (no location) |
-| `textDocument/references` + `documentHighlight` | `POST /api/references` | current document only |
-| `textDocument/rename` | `POST /api/rename` | whole-identifier `TextEdit`s; invalid identifiers → 400 |
+| `textDocument/completion` | `POST /api/completion` | semantic engine (AST + scope analysis); `context` = `default` \| `member` (`Mod.`) \| `use`; default items = visible declarations + keywords + prelude (merged, v1 parity); member items = exported members of a module/record receiver with sema types |
+| `textDocument/hover` | `POST /api/hover` | semantic engine: signature + type from sema, declaration location, stable `id`, LSP `range` of the occurrence; prelude/builtin docs from the boot cache; local declarations carry their `#` doc comment |
+| `textDocument/signatureHelp` | `POST /api/signature` | innermost call around the cursor (current line + up to 20 lines back), `active_parameter` = depth-0 comma count (structural; not yet sema-backed) |
+| `textDocument/documentSymbol` | `POST /api/symbols` | flat list; nest children client-side by `indent`; items carry `id`, `range`, `type` |
+| `textDocument/definition` | `POST /api/definition` | semantic binding of the occurrence under the cursor (scope analysis, cross-file); prelude/builtin types report `found:true, line:-1` (no location) |
+| `textDocument/references` + `documentHighlight` | `POST /api/references` | all synced documents (cross-file), declaration + type-annotation occurrences, `is_decl`/`length`/`range`/`uri` per entry; comments and strings are not occurrences |
+| `textDocument/rename` | `POST /api/rename` | whole-identifier `TextEdit`s across all synced documents; refuses on scope conflicts or unresolved same-name occurrences; invalid identifiers -> 400 |
 | `textDocument/formatting` | `POST /api/format` | the real `por fmt` (canonical output; no indent options) |
-| `textDocument/codeAction` | `POST /api/code_actions` | quick fixes for `undefined name 'X'` → `Add 'use M.'` (stdlib only) |
+| `textDocument/codeAction` | `POST /api/code_actions` | quick fixes for `undefined name 'X'` -> `Add 'use M.'` (stdlib only) |
 | `workspace/symbol` | `GET /api/symbols/search` | stdlib + programs stored in this API |
-| `initialize` capabilities | `GET /api/capabilities` | coordinates, feature map, keywords/prelude/types, limits |
-| `semanticTokens`, `documentHighlight`* , `foldingRange`, `inlayHints`, cross-file navigation | **client-side** | `documentHighlight` derives from `/api/references`; the rest need the client's own lexer/workspace index (as the VS Code extension already does) |
+| `initialize` capabilities | `GET /api/capabilities` | coordinates, feature map, keywords/prelude/types, limits, `contract_version`, `semantic` engine block |
+| `semanticTokens`, `foldingRange`, `inlayHints` | **client-side** | need the client's own lexer/workspace index (as the VS Code extension already does) |
 
-\* within-document highlights only.
+Positions: **all 0-based**; columns are **UTF-8 byte offsets**
+(`positionEncoding: "utf-8-bytes"` — tell the client if the document may
+contain non-ASCII characters). The analysis endpoints never fork the
+compiler (the stdlib index is cached at boot), so they are safe to call
+per keystroke; `/api/check` and `/api/format` do fork `por` and run
+sequentially.
 
-Conventions: **all positions are 0-based**; columns are **UTF-8 byte
-offsets** (`positionEncoding: "utf-8-bytes"` — tell the client if the
-document may contain non-ASCII characters). The analysis endpoints never
-fork the compiler (the stdlib index is cached at boot), so they are safe
-to call per keystroke; `/api/check` and `/api/format` do fork `por` and
-run sequentially.
+## Semantic engine (contract v2)
 
-Honesty limits (same class as the VS Code extension's structural
-analyzer): definition/references/rename use a nearest-declaration
-heuristic plus word-boundary matching — **not** full scope analysis
-(comments and strings count as occurrences); member completion/hover
-resolve only stdlib receivers; signature help ignores string literals
-containing parentheses; `use "path.por".` file imports are listed as
-symbols but their members are not resolved.
+The six positional endpoints — `/api/completion`, `/api/hover`,
+`/api/definition`, `/api/references`, `/api/rename`, `/api/symbols` —
+are answered by the **real POORIA compiler**: `src/semquery.c` builds an
+occurrence/scope model over the parser AST plus sema results
+(`ext/sem_ext.c` exposes it as the in-process `sem_request` native;
+`api/sem.por` maps the JSON payloads onto the v1 response shapes).
+
+- **Request contract (v1 unchanged, v2 additive).** The v1 body
+  (`source`, `line`, `col`, `new_name`) is authoritative; optional
+  additions: `uri` (document identity, defaults to `<inline>`), `root`
+  (workspace root for `use` path imports), `documents` (array of
+  `{uri, text, version?}` — extra files of the workspace). `source`
+  always names the entry document; its text is authoritative over a
+  `documents` entry with the same uri.
+- **Responses keep every v1 field and shape** (including the top-level
+  `symbols` list) and add: `engine` (`"sema"` / `"parse"`), `id`
+  (stable symbol identifier `uri#container#kind#name#ordinal`), `range`
+  (LSP `{"start":{"line","col"},"end":...}` of the declaration or
+  occurrence), `type`, `signature`, `analysis` (`cached`, `versions`),
+  and `diagnostics` when parsing/sema produced errors.
+- **Incremental analysis.** `POST /api/lsp/sync` registers/removes
+  documents and returns per-uri `versions`. Analysis runs at most once
+  per (documents, versions, position) fingerprint; a repeat query
+  reports `analysis.cached: true`. Only documents whose text/version
+  changed are re-read and re-analyzed.
+- **Multi-file.** `use "path.por".` imports resolve against the
+  importing file's directory and the workspace `root`; members of
+  imported modules resolve through the compiler's module semantics
+  (cross-file definition/references/rename work on synced documents).
+- **Position rules.** `line`/`col` are 0-based, cols are UTF-8 byte
+  offsets; a position resolves to the exact token occurrence at the
+  cursor (identifier/member/annotation name spans), with a
+  word-under-cursor fallback for positions on whitespace.
+
+Honest engine limitations (also advertised in `GET /api/capabilities`
+under `limits`):
+
+- record-literal field names (`Point { x: 1 }`) are not position-indexed
+  (the compiler stores them as plain strings), so hover/definition/
+  references on a literal's field name fall back to nothing;
+- `Any`/`Error`-typed receivers yield no member completions (`Error`
+  exposes only `message`/`kind` on hover); member completion needs a
+  static module or record type;
+- renaming a bare `use Name.` module binding is refused (it would
+  rewrite the import form); rename is also refused while any same-name
+  occurrence in the session fails to resolve (sema-error code);
+- annotation occurrences in code that fails semantic analysis resolve to
+  no target (they still appear as occurrences);
+- keyword/prelude completion entries and `use`-line module-name
+  completion come from the API's static tables, not the semantic engine
+  (`engine` is `"structural"` for the `use` case);
+- `/api/signature`, `/api/code_actions`, `/api/symbols/search` remain
+  structural (documented per endpoint).
 
 ## Client usage (language → API)
 
@@ -164,7 +212,7 @@ deterministic transcript that `tests/api.sh` compares byte for byte.
 bash tests/api.sh        # also part of `make test` and `make test-asan`
 ```
 
-89 checks in six phases: static `por check` of all five modules; the
+102 checks in seven phases: static `por check` of all five modules; the
 envelope protocol over real sockets (curl) incl. 400/404/405/422/204,
 check diagnostics with `<source>` rewriting, run + timeout + history,
 delete cascades; **restart on the same database** (persistence of
@@ -174,7 +222,10 @@ stdlib/prelude/builtin/local, signature `active_parameter`, symbols,
 definition local/stdlib/prelude, references, rename incl. rejection of
 invalid identifiers, canonical + failing format, code actions,
 modules `doc`/`line`, stdlib/module/program search, position
-validation); the client/demo golden transcript; and the
+validation); **the semantic engine** (multi-file sync, cross-file
+definition/references/rename with stable ids and LSP ranges, incremental
+`analysis.cached` behaviour, comment/string occurrences excluded, rename
+conflict refusal, parameter hovers); the client/demo golden transcript; and the
 `POR_API_DISABLE_EXEC=1` path (501 for compiler endpoints, analysis
 endpoints keep working degraded).
 
@@ -189,8 +240,12 @@ endpoints keep working degraded).
 - `GET /api/modules` depends on `por docs lib --json` emitting
   top-level objects separated by `}\n{` — the parse degrades to a 500
   if that format ever changes.
-- The LSP analysis endpoints are structural, not a compiler: see the
-  honesty limits in the LSP section (no scope analysis, single-document
-  references, stdlib-only member resolution).
+- The six positional LSP endpoints are answered by the real compiler's
+  AST + semantic analysis (contract v2); see the honest engine
+  limitations in the LSP section (record-literal field positions,
+  dynamic `Any`/`Error` receivers, module-binding rename, rename on
+  unresolved code, static keyword/prelude tables). `/api/signature`,
+  `/api/code_actions` and `use`-line module completion stay structural
+  and say so in their responses.
 - `POST /api/format` formats canonically only (the `por fmt` default
   indent); syntax errors come back as `ok:false` + diagnostics, not 4xx.

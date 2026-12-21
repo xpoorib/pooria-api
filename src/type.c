@@ -127,6 +127,8 @@ Node *node_new(Arena *a, NodeKind kind, int line, int col, const char *file) {
   n->kind = kind;
   n->line = line;
   n->col = col;
+  n->name_line = 0;
+  n->name_col = 0;
   n->file = file;
   return n;
 }

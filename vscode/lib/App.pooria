@@ -396,7 +396,7 @@ function apply_env(cfg as Config) as Config
   let portv be System.env_or("APP_PORT", "").
   if Strings.length(portv) > 0 then
     attempt
-      set cfg.port to to_int(portv).
+      set cfg.pooriat to to_int(portv).
     rescue e as Error
       fail("fault", "APP_PORT must be an integer").
     end
@@ -1158,7 +1158,7 @@ function run_app_max(app as App, max_requests as Int) as Int
   Web.on_error(app.web, default_app_error).
   let opts be Web.default_options().
   set opts.request_log to false.
-  return Web.listen_opts(app.web, app.config.host, app.config.port, opts, max_requests).
+  return Web.listen_opts(app.web, app.config.host, app.config.pooriat, opts, max_requests).
 end
 
 # Run the app's HTTP server. `max_requests` = 0 runs until stop.
@@ -1171,11 +1171,11 @@ function start_app(app as App) as Int
   Web.on_error(app.web, default_app_error).
   let opts be Web.default_options().
   set opts.request_log to false.
-  return Web.start(app.web, app.config.host, app.config.port, opts).
+  return Web.start(app.web, app.config.host, app.config.pooriat, opts).
 end
 
 function app_port(app as App) as Int
-  return Web.port_of(app.web).
+  return Web.pooriat_of(app.web).
 end
 
 # Serve one poll cycle (tests, or a custom loop).

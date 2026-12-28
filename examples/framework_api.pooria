@@ -1,6 +1,6 @@
 # A small JSON API on the App framework, exercised without binding a port
 # (App.app_handle dispatches a request through the full middleware stack).
-# Run with:  por run examples/framework_api.por
+# Run with:  por run examples/framework_api.pooria
 use App.
 use Web.
 use Strings.

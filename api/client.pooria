@@ -1,4 +1,4 @@
-# client.por — POORIA client for the POORIA Language API.
+# client.pooria — POORIA client for the POORIA Language API.
 #
 # This is the "language -> API" half of the connection chain: ordinary
 # POORIA code calling the service over HTTP with the language's own

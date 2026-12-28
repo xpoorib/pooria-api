@@ -41,7 +41,7 @@ type WaitResult {
 
 # ---- arguments --------------------------------------------------------------
 
-# Arguments passed after the script path (`por run app.por a b` -> ["a", "b"]).
+# Arguments passed after the script path (`por run app.pooria a b` -> ["a", "b"]).
 function args() as List[Any]
   return sys_args().
 end

@@ -1,4 +1,4 @@
-# api/sem.por — semantic engine bridge for the POORIA Language API
+# api/sem.pooria — semantic engine bridge for the POORIA Language API
 # (contract v2, additive over v1 — see docs/API-SERVICE.md).
 #
 # The six language-intelligence endpoints (completion, hover,

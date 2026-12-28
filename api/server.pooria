@@ -1,12 +1,12 @@
-# server.por — the POORIA Language API: a REST service dedicated to the
-# POORIA language. A POORIA client (client.por) talks to it over HTTP,
+# server.pooria — the POORIA Language API: a REST service dedicated to the
+# POORIA language. A POORIA client (client.pooria) talks to it over HTTP,
 # the API persists everything in SQLite and runs compiler jobs
 # (`por check`, `por run`, `por docs`) on demand:
 #
 #   POORIA program  --HTTP-->  this API  --SQL-->  SQLite database
 #                        \--fork/exec-->  por check | por run | por docs
 #
-# Envelope contract: api/envelope.por (docs/API-SERVICE.md).
+# Envelope contract: api/envelope.pooria (docs/API-SERVICE.md).
 #
 # Configuration (environment variables):
 #   POR_API_HOST            bind address            (default 127.0.0.1)
@@ -19,7 +19,7 @@
 #                           binary, so the server cannot discover it)
 #
 # Development-grade service: binds to loopback, no authentication.
-# Run it from the repository root: `por run api/server.por`.
+# Run it from the repository root: `por run api/server.pooria`.
 use App.
 use Web.
 use Strings.
@@ -30,9 +30,9 @@ use Time.
 use Collections.
 use Math.
 use Database.
-use "envelope.por".
-use "lsp.por".
-use "sem.por".
+use "envelope.pooria".
+use "lsp.pooria".
+use "sem.pooria".
 
 # Read a non-negative Int from the environment (fallback on garbage).
 function env_int(name as Text, fallback as Int) as Int
@@ -92,7 +92,7 @@ let no_params as List[Any] be [].
 # `por <kind> <file>` with a timeout, returns the captured result.
 # Jobs run strictly sequentially (System.exec blocks the server).
 function compile_job(kind as Text, source as Text, timeout_ms as Int) as Map[Any, Any]
-  let file be scratch + "/job-" + to_text(System.pid()) + "-" + to_text(Time.now()) + ".por".
+  let file be scratch + "/job-" + to_text(System.pid()) + "-" + to_text(Time.now()) + ".pooria".
   Files.write(file, source).
   let started be Time.clock().
   let exit_code be -1.
@@ -137,7 +137,7 @@ end
 # Run `por fmt` on `source`: the formatter rewrites the scratch file in
 # place; read it back. Returns {ok, source, diagnostics, timed_out}.
 function format_job(source as Text, timeout_ms as Int) as Map[Any, Any]
-  let file be scratch + "/fmt-" + to_text(System.pid()) + "-" + to_text(Time.now()) + ".por".
+  let file be scratch + "/fmt-" + to_text(System.pid()) + "-" + to_text(Time.now()) + ".pooria".
   Files.write(file, source).
   let exit_code be -1.
   let err be "".
@@ -244,7 +244,7 @@ end
 
 let cfg be App.default_config().
 set cfg.host to host.
-set cfg.port to port.
+set cfg.pooriat to port.
 set cfg.database to db_path.
 let app be App.create("pooria-api", cfg).
 
@@ -464,7 +464,7 @@ end).
 # ---- language intelligence (LSP surface for pooria-lsp) -------------------
 # Coordinates are 0-based everywhere (see GET /api/capabilities). The six
 # analysis endpoints below are answered by the POORIA compiler's real
-# AST + semantic analysis through api/sem.por (version-keyed, multi-file,
+# AST + semantic analysis through api/sem.pooria (version-keyed, multi-file,
 # stable symbol ids) — see docs/API-SERVICE.md. `signature`, `code_actions`
 # and `search` remain document-structural (documented limitations).
 

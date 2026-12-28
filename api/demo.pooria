@@ -1,11 +1,11 @@
-# demo.por — a scripted tour of the POORIA Language API, driven through
+# demo.pooria — a scripted tour of the POORIA Language API, driven through
 # the client library: the "language -> API -> database" chain end to end.
 #
 # Start the server first (fresh database for a deterministic transcript):
-#   POR_API_PORT=8787 POR_API_DB=/tmp/api-demo.db por run api/server.por
+#   POR_API_PORT=8787 POR_API_DB=/tmp/api-demo.db por run api/server.pooria
 # then run:
-#   POR_API_BASE=http://127.0.0.1:8787 por run api/demo.por
-use "client.por".
+#   POR_API_BASE=http://127.0.0.1:8787 por run api/demo.pooria
+use "client.pooria".
 use System.
 use Strings.
 

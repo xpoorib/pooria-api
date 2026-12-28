@@ -19,7 +19,7 @@ static int has_suffix(const char *s, const char *suf) {
   return n >= m && strcmp(s + n - m, suf) == 0;
 }
 
-/* Recursively collect every "*_test.por" under dir into `out` (malloc'd
+/* Recursively collect every "*_test.pooria" under dir into `out` (malloc'd
  * paths). Hidden entries (leading '.') are skipped: .git, .pooria, and
  * editor directories. */
 static void walk_dir(const char *dir, Vec *out) {
@@ -33,7 +33,7 @@ static void walk_dir(const char *dir, Vec *out) {
     if (fs_is_dir_nofollow(path)) {
       walk_dir(path, out);
       free(path);
-    } else if (has_suffix(path, "_test.por")) {
+    } else if (has_suffix(path, "_test.pooria")) {
       vec_push(out, path); /* owned */
     } else {
       free(path);
@@ -218,8 +218,8 @@ static void test_usage(FILE *out) {
   fprintf(out,
     "usage: por test [options] [paths...]\n"
     "\n"
-    "Discovers and runs test programs. A test file is an ordinary .por\n"
-    "program named '<something>_test.por'; it passes when it compiles and\n"
+    "Discovers and runs test programs. A test file is an ordinary .pooria\n"
+    "program named '<something>_test.pooria'; it passes when it compiles and\n"
     "runs without an uncaught error. Use the prelude assert(cond, msg)\n"
     "for assertions. Directories are searched recursively (hidden\n"
     "directories are skipped); listed files run regardless of name.\n"
@@ -283,7 +283,7 @@ int cmd_test(int argc, char **argv) {
   vec_free(&paths);
 
   if (files.len == 0) {
-    fprintf(stderr, "por test: no '*_test.por' files found\n");
+    fprintf(stderr, "por test: no '*_test.pooria' files found\n");
     vec_free(&files);
     return 2;
   }

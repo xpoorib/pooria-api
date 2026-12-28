@@ -9,7 +9,7 @@ vscode/
 ├── syntaxes/pooria.tmLanguage.json
 ├── snippets/pooria.json    # every snippet is compile-tested
 ├── media/icon.png
-├── lib/*.por               # bundled stdlib copies (jump-to-definition target)
+├── lib/*.pooria               # bundled stdlib copies (jump-to-definition target)
 ├── scripts/gen-stdlib.mjs  # regenerates src/shared/stdlib.json from ../../lib
 ├── src/
 │   ├── shared/             # code shared by client & server (also unit-tested)
@@ -54,9 +54,9 @@ help → highlights → semantic tokens → formatting → quick fixes).
   only; when no compiler exists, say so and fall back to lexer diagnostics.
 - Keep `src/shared` the single analysis implementation used by both the
   server and the tests — no second, divergent parser.
-- After changing `src/shared`, run `npm test`; after changing `lib/*.por`,
+- After changing `src/shared`, run `npm test`; after changing `lib/*.pooria`,
   run `npm run gen:stdlib` (the stdlib test fails if the catalog drifts).
-- The bundled `lib/*.por` copies are refreshed by `gen-stdlib` from the
+- The bundled `lib/*.pooria` copies are refreshed by `gen-stdlib` from the
   repository's `lib/` directory.
 
 ## Releasing
@@ -67,6 +67,6 @@ help → highlights → semantic tokens → formatting → quick fixes).
 4. Validate the archive: `unzip -l pooria-language-support.vsix` must contain
    `extension/package.json`, `extension/out/client/extension.js`,
    `extension/out/server/server.js`, `extension/syntaxes/…`,
-   `extension/lib/*.por`.
+   `extension/lib/*.pooria`.
 5. `code --install-extension pooria-language-support.vsix` on a machine with
-   the VS Code CLI, open a `.por` file, and smoke-test run/check.
+   the VS Code CLI, open a `.pooria` file, and smoke-test run/check.

@@ -18,14 +18,14 @@ row per case.
 | Case | What it exercises |
 |---|---|
 | `startup (por help)` | process start + CLI dispatch |
-| `compile 2000-function file` | front end + sema + codegen on a deterministic generated file (`bench/.target.por`, rebuilt every run) |
-| `fib.por` | recursive function calls (`fib(26)`) |
-| `loop.por` | integer arithmetic loop (5 M iterations) |
-| `floats.por` | `Num` arithmetic + native `sqrt` (1 M iterations) |
-| `strings.por` | `join`/`length`/`push` over 20 k strings |
-| `list.por` | list growth (200 k pushes) + full iteration |
-| `map.por` | 100 k map inserts + 100 k lookups |
-| `gc.por` | allocation churn: short-lived nested lists (GC pressure) |
+| `compile 2000-function file` | front end + sema + codegen on a deterministic generated file (`bench/.target.pooria`, rebuilt every run) |
+| `fib.pooria` | recursive function calls (`fib(26)`) |
+| `loop.pooria` | integer arithmetic loop (5 M iterations) |
+| `floats.pooria` | `Num` arithmetic + native `sqrt` (1 M iterations) |
+| `strings.pooria` | `join`/`length`/`push` over 20 k strings |
+| `list.pooria` | list growth (200 k pushes) + full iteration |
+| `map.pooria` | 100 k map inserts + 100 k lookups |
+| `gc.pooria` | allocation churn: short-lived nested lists (GC pressure) |
 
 Each program prints a checksum-ish result; a non-zero exit fails the run
 (`BENCH-FAIL`), so dead or broken programs cannot silently pass.
@@ -38,5 +38,5 @@ Each program prints a checksum-ish result; a non-zero exit fails the run
   numbers alone — that requires a fair, reviewed, cross-language harness.
 - Optimization work starts only with a "before" measurement from this
   script, kept in the PR text.
-- Add new cases as small `.por` programs here and register them in
+- Add new cases as small `.pooria` programs here and register them in
   `run.sh`; keep each case under ~5 s on a typical dev machine.

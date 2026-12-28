@@ -51,7 +51,7 @@ highlighting, navigation, formatting and lexer diagnostics.
 | `POORIA: Build File` | `por build <file> -o <file>.pbc` |
 | `POORIA: Disassemble File` | `por dis <file>` |
 | `POORIA: Select Compiler Executable` | Pick a `por` binary (validated with `por version`), stored in settings |
-| `POORIA: New Project` | Creates `main.por` + `helpers.por` and verifies them with the real compiler |
+| `POORIA: New Project` | Creates `main.pooria` + `helpers.pooria` and verifies them with the real compiler |
 | `POORIA: Open Documentation` | Opens the POORIA spec on GitHub |
 | `POORIA: Restart Language Server` | Restarts the LSP server |
 | `POORIA: Show Output` | Opens the **POORIA** Output channel (all compiler invocations are logged there) |
@@ -61,13 +61,13 @@ highlighting, navigation, formatting and lexer diagnostics.
 POORIA 0.1 has **no manifest file** — this extension does not invent one.
 The convention (from the spec) is:
 
-- a project is a folder of `.por` files; `main.por` is the usual entry point;
+- a project is a folder of `.pooria` files; `main.pooria` is the usual entry point;
 - modules are imported with `use "relative/path".` (sibling or relative,
-  `.por` optional) and standard-library modules with `use Math.`;
+  `.pooria` optional) and standard-library modules with `use Math.`;
 - imported members are used **qualified**: `helpers.triple(4)`, `Math.sqrt(2.0)`
   (spec §8, rule 3). Bare record type names (`Point { … }`) also work.
 
-The workspace is scanned on start; every `.por` file participates in
+The workspace is scanned on start; every `.pooria` file participates in
 cross-file navigation and completion.
 
 ## Security & privacy

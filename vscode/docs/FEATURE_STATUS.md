@@ -41,9 +41,9 @@ Legend: **Complete** — implemented and covered by automated tests ·
 | Completion: keywords / prelude / built-in types / visible symbols / imported record types / `as ` types | Complete | LSP test |
 | Completion: file-module members are offered only qualified (`helpers.`) — bare functions are invalid per spec §8 | Complete | qualifier branch test + spec alignment |
 | Hover (user functions with doc comments, prelude, stdlib) | Complete | LSP test asserts signature + doc comment |
-| Go to definition — same file, cross-file (`helpers.triple`) | Complete | LSP test (target = helpers.por declaration line) |
-| Go to definition — stdlib member → bundled `lib/*.por` | Complete | LSP test asserts `…/vscode/lib/Math.por` |
-| References (cross-file, with declaration) | Complete | LSP test finds both helpers.por and main.por |
+| Go to definition — same file, cross-file (`helpers.triple`) | Complete | LSP test (target = helpers.pooria declaration line) |
+| Go to definition — stdlib member → bundled `lib/*.pooria` | Complete | LSP test asserts `…/vscode/lib/Math.pooria` |
+| References (cross-file, with declaration) | Complete | LSP test finds both helpers.pooria and main.pooria |
 | Rename (user symbols, cross-file; prelude/stdlib refused) | Complete | LSP test renames `triple` in both files; prelude rename returns null |
 | Document symbols (functions, records w/ fields, top-level lets) | Complete | LSP test |
 | Workspace symbols (query across files) | Complete | LSP test (`triple`) |
@@ -65,7 +65,7 @@ Legend: **Complete** — implemented and covered by automated tests ·
 | Exit codes / stdout / stderr surfaced in Output channel | Complete | `runProcess` returns all three; client logs them (client UI not executable here — note 2) |
 | Commands: Run / Check / Build / Disassemble | Partial | implementation complete, uses the unit-tested process layer; not clicked in a live VS Code (no VS Code host in this environment) |
 | Command: Select Compiler (validated with `por version`, stored in settings) | Partial | as above |
-| Command: New Project (creates `main.por` + `helpers.por`, verifies with real `por check`) | Partial | as above |
+| Command: New Project (creates `main.pooria` + `helpers.pooria`, verifies with real `por check`) | Partial | as above |
 | Status bar + Output channel + Restart Server + Open Documentation | Partial | as above; server-side Output logging is exercised by the LSP tests |
 | Activation (`onLanguage:pooria`), commands/settings contribution points | Partial | manifest validated by `vsce package`; runtime activation not executed here (note 2) |
 
@@ -73,9 +73,9 @@ Legend: **Complete** — implemented and covered by automated tests ·
 
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| Workspace scan of `.por` files, cross-file index | Complete | index tests + cross-file LSP tests |
+| Workspace scan of `.pooria` files, cross-file index | Complete | index tests + cross-file LSP tests |
 | Project convention documented (no manifest invented) | Complete | README "Project convention"; spec §3/§8 based |
-| Bundled stdlib catalog freshness (matches `lib/*.por`) | Complete | stdlib tests: file list, symbol presence, docs, bundled copies |
+| Bundled stdlib catalog freshness (matches `lib/*.pooria`) | Complete | stdlib tests: file list, symbol presence, docs, bundled copies |
 | VSIX packaging (`pooria-language-support.vsix`) | Complete | `vsce package` succeeds; archive contents validated (note 3) |
 | Windows execution (`por.exe`, no shell, `windowsHide`) | Partial | code paths implemented and reviewed; no Windows host available to execute |
 
@@ -102,6 +102,6 @@ Legend: **Complete** — implemented and covered by automated tests ·
    VSIX contains the compiled client.
 3. **VSIX validation**: `unzip -l` listing checked for `extension/package.json`,
    `extension/out/{client,server}/*.js`, grammar, snippets, icon, license and
-   bundled `lib/*.por`; JSON of `package.json` re-parsed from the archive.
+   bundled `lib/*.pooria`; JSON of `package.json` re-parsed from the archive.
    `code --install-extension` could not be run (no VS Code CLI in this
    environment).

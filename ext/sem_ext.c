@@ -149,7 +149,7 @@ static void uri_to_path(const char *uri, char *out, size_t outsz) {
     rel = p + strlen(g_root);
     while (*rel == '/' || *rel == '\\') rel++;
   }
-  if (!*rel) rel = "untitled.por";
+  if (!*rel) rel = "untitled.pooria";
   while (*rel == '/' || *rel == '\\') rel++;
   /* sanitize drive letters / separators into portable file names */
   char clean[900];

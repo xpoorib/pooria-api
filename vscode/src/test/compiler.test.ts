@@ -43,7 +43,7 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('por check passes on a valid fixture', async () => {
-    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'main.por')], {
+    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'main.pooria')], {
       cwd: fixtures(), timeoutMs: 10000,
     });
     assert.strictEqual(r.code, 0, `stderr: ${r.stderr}`);
@@ -51,16 +51,16 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('por check fails on a type error with position info', async () => {
-    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'bad.por')], {
+    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'bad.pooria')], {
       cwd: fixtures(), timeoutMs: 10000,
     });
     assert.strictEqual(r.code, 1);
-    assert.match(r.stderr, /bad\.por:1:\d+: error: operator requires/);
-    assert.match(r.stderr, /bad\.por:2:\d+: error: undefined name 'undefined_name'/);
+    assert.match(r.stderr, /bad\.pooria:1:\d+: error: operator requires/);
+    assert.match(r.stderr, /bad\.pooria:2:\d+: error: undefined name 'undefined_name'/);
   });
 
   it('por check fails on invalid = usage', async () => {
-    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'lexbad.por')], {
+    const r = await runProcess(porPath, ['check', path.join(fixtures(), 'lexbad.pooria')], {
       cwd: fixtures(), timeoutMs: 10000,
     });
     assert.strictEqual(r.code, 1);
@@ -68,7 +68,7 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('por run executes a program', async () => {
-    const tmp = path.join(os.tmpdir(), `por-run-${process.pid}.por`);
+    const tmp = path.join(os.tmpdir(), `por-run-${process.pid}.pooria`);
     fs.writeFileSync(tmp, 'print("hello from run").\n');
     const r = await runProcess(porPath, ['run', tmp], { timeoutMs: 10000 });
     fs.unlinkSync(tmp);
@@ -77,7 +77,7 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('por build produces a .pbc that por run executes', async () => {
-    const tmp = path.join(os.tmpdir(), `por-build-${process.pid}.por`);
+    const tmp = path.join(os.tmpdir(), `por-build-${process.pid}.pooria`);
     const out = path.join(os.tmpdir(), `por-build-${process.pid}.pbc`);
     fs.writeFileSync(tmp, 'print(to_text(6 * 7)).\n');
     const b = await runProcess(porPath, ['build', tmp, '-o', out], { timeoutMs: 10000 });
@@ -91,7 +91,7 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('por dis lists bytecode', async () => {
-    const r = await runProcess(porPath, ['dis', path.join(fixtures(), 'main.por')], {
+    const r = await runProcess(porPath, ['dis', path.join(fixtures(), 'main.pooria')], {
       cwd: fixtures(), timeoutMs: 10000,
     });
     assert.strictEqual(r.code, 0, r.stderr);
@@ -108,7 +108,7 @@ describe('compiler integration (real `por` binary)', () => {
   });
 
   it('never uses a shell (argument with metacharacters is literal)', async () => {
-    const tmp = path.join(os.tmpdir(), `por-$(touch pwned)-${process.pid}.por`);
+    const tmp = path.join(os.tmpdir(), `por-$(touch pwned)-${process.pid}.pooria`);
     fs.writeFileSync(tmp, 'print("safe").\n');
     const r = await runProcess(porPath, ['check', tmp], { timeoutMs: 10000 });
     fs.unlinkSync(tmp);

@@ -63,7 +63,7 @@ export interface SymbolInfo {
 }
 
 export interface ImportInfo {
-  /** binding name (`use Math.` → "Math", `use "helpers.por".` → "helpers") */
+  /** binding name (`use Math.` → "Math", `use "helpers.pooria".` → "helpers") */
   name: string;
   /** literal path for file imports */
   path?: string;
@@ -405,7 +405,7 @@ export class Analyzer {
       this.advance();
       const path = t.text.slice(1, -1);
       const base = path.split('/').pop() ?? path;
-      const name = base.replace(/\.por$/, '');
+      const name = base.replace(/\.pooria$/, '');
       const imp: ImportInfo = {
         name, path,
         line: t.line, col: t.col,

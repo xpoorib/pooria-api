@@ -53,11 +53,11 @@ describe('snippets', () => {
     for (const [name, snip] of Object.entries(snippets)) {
       const src = substitute(snip.body);
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snippet-'));
-      const tmp = path.join(dir, 'snippet.por');
+      const tmp = path.join(dir, 'snippet.pooria');
       fs.writeFileSync(tmp, src, 'utf8');
       // `use "x".` snippets need the sibling module to exist
       if (/use\s+"[\w/]+"/.test(src)) {
-        fs.writeFileSync(path.join(dir, 'helpers.por'),
+        fs.writeFileSync(path.join(dir, 'helpers.pooria'),
           'function helper_thing() as Void\n  print("help").\nend\n', 'utf8');
       }
       const r = await runProcess(porPath, ['check', tmp], { timeoutMs: 10000 });

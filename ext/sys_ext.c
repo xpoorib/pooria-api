@@ -14,7 +14,7 @@
  * List[Text], so shell metacharacters are never interpreted).
  *
  * Arguments: `sys_args()` returns the arguments after the script path
- * given on the `por run script.por arg1 arg2` command line (the CLI
+ * given on the `por run script.pooria arg1 arg2` command line (the CLI
  * stores them via por_set_args). `sys_argv0()` is the script path.
  *
  * Error kinds: "system" for OS failures, "fault" for bad arguments.

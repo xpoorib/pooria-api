@@ -1,9 +1,9 @@
-# POORIA application framework (`lib/App.por`)
+# POORIA application framework (`lib/App.pooria`)
 
 `App` is an application framework written **in POORIA** on top of three
 library modules: `Web` (HTTP server + routing + middleware), `Database`
 (SQL) and `Crypto` (password hashing, HMAC, random tokens). The compiler
-and VM have no knowledge of `App`; deleting `lib/App.por` leaves a working
+and VM have no knowledge of `App`; deleting `lib/App.pooria` leaves a working
 compiler. An application can use any layer directly (`Web.router()`,
 `Database.exec(...)`) and mix in framework helpers as needed.
 
@@ -45,7 +45,7 @@ App.post(app, "/api/signup", function(ctx as Map[Any, Any]) as Any
   return Web.json(201, {"id": id}).
 end).
 
-App.run_app(app).   # binds cfg.host:cfg.port and serves until stopped
+App.run_app(app).   # binds cfg.host:cfg.pooriat and serves until stopped
 ```
 
 ## Lifecycle
@@ -71,7 +71,7 @@ App.run_app(app).   # binds cfg.host:cfg.port and serves until stopped
    `{status, headers, body}`. `App.app_close(app)` closes the server and
    database.
 
-`app.config.port` / `app.config.host` are read by `run_app`. When `port`
+`app.config.pooriat` / `app.config.host` are read by `run_app`. When `port`
 is 0 the OS picks an ephemeral port; `App.app_port(app)` returns it after
 `App.start_app(app)`.
 

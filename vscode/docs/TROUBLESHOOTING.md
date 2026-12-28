@@ -23,7 +23,7 @@ Diagnostics from the compiler are disabled; you still get lexer diagnostics.
 ## A file with a relative `use` reports "cannot load module"
 
 - The import is resolved relative to the **importing file** (`use "helpers".`
-  looks for `helpers.por` next to it; `use "sub/tools".` is relative too).
+  looks for `helpers.pooria` next to it; `use "sub/tools".` is relative too).
 - On-type checks run from a temporary copy in the same directory precisely so
   this works — if you see failures only for `use`, confirm the sibling file
   exists and that its own imports resolve.

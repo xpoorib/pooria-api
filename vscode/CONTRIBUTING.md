@@ -31,7 +31,7 @@ integration, snippet and stdlib tests use it.
   (`src/test/lexer.test.ts`, `analyzer.test.ts`, …).
 - Grammar changes: adjust `syntaxes/pooria.tmLanguage.json` and its tests in
   `grammar.test.ts`.
-- Stdlib changes: edit `lib/*.por` in the repo, then `npm run gen:stdlib`.
+- Stdlib changes: edit `lib/*.pooria` in the repo, then `npm run gen:stdlib`.
 - LSP behavior: `src/server/server.ts` + the end-to-end tests in
   `lsp.test.ts` (they spawn the real server).
 
@@ -47,4 +47,4 @@ integration, snippet and stdlib tests use it.
 
 Include: extension version, `por version` output, the **PORIA** Output
 channel log (set `pooria.trace.server` to `verbose` if relevant), and a
-minimal `.por` file that reproduces the problem.
+minimal `.pooria` file that reproduces the problem.

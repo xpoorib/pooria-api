@@ -65,7 +65,7 @@ libFuzzer artifacts are written by `-artifact_prefix` into
 ## Turning a crash into a regression
 
 1. Save the artifact under `fuzz/crashes/` with a descriptive name.
-2. Add a deterministic regression test: a `.por`/`.pbc`/`.json` case in
+2. Add a deterministic regression test: a `.pooria`/`.pbc`/`.json` case in
    `tests/unit.c` (`expect_pbc_reject` for bytecode) or a case in
    `tests/integration.sh` for source-level inputs.
 3. Fix the underlying defect — never silence the harness, never weaken

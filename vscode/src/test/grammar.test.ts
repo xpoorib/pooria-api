@@ -22,11 +22,11 @@ function loadGrammar(): Promise<any> {
           createOnigString: (s: string) => new OnigString(s),
         }),
         loadGrammar: async (scopeName: string) => {
-          if (scopeName === 'source.poria') {
+          if (scopeName === 'source.pooriaia') {
             const raw = JSON.parse(fs.readFileSync(
               path.join(repoRoot, 'vscode', 'syntaxes', 'pooria.tmLanguage.json'), 'utf8'));
             return {
-              scopeName: 'source.poria',
+              scopeName: 'source.pooriaia',
               patterns: raw.patterns,
               repository: raw.repository,
               name: raw.name,
@@ -35,7 +35,7 @@ function loadGrammar(): Promise<any> {
           return null;
         },
       });
-      return registry.loadGrammar('source.poria');
+      return registry.loadGrammar('source.pooriaia');
     })();
   }
   return grammarLoaded;
@@ -60,7 +60,7 @@ function hasScope(tokens: { text: string; scopes: string }[], text: string, scop
 }
 
 describe('TextMate grammar', () => {
-  it('loads source.poria', async () => {
+  it('loads source.pooriaia', async () => {
     const g = await loadGrammar();
     assert.ok(g, 'grammar loaded');
     const toks = await tokenizeLine('let x be 1.');
@@ -69,74 +69,74 @@ describe('TextMate grammar', () => {
 
   it('highlights keywords', async () => {
     const toks = await tokenizeLine('while i < 10 do');
-    assert.ok(hasScope(toks, 'while', 'keyword.control.poria'), 'while keyword');
-    assert.ok(hasScope(toks, 'do', 'keyword.control.poria'), 'do keyword');
-    assert.ok(hasScope(toks, 'let'.replace('let', 'i'), 'keyword.control.poria') === false);
+    assert.ok(hasScope(toks, 'while', 'keyword.control.pooriaia'), 'while keyword');
+    assert.ok(hasScope(toks, 'do', 'keyword.control.pooriaia'), 'do keyword');
+    assert.ok(hasScope(toks, 'let'.replace('let', 'i'), 'keyword.control.pooriaia') === false);
   });
 
   it('highlights declaration keywords and declared names', async () => {
     const toks = await tokenizeLine('function add(a as Int) as Int');
-    assert.ok(hasScope(toks, 'function', 'keyword.declaration.poria'));
-    assert.ok(hasScope(toks, 'add', 'entity.name.function.poria'));
-    assert.ok(hasScope(toks, 'as', 'keyword.declaration.poria'));
-    assert.ok(hasScope(toks, 'Int', 'storage.type.poria'));
+    assert.ok(hasScope(toks, 'function', 'keyword.declaration.pooriaia'));
+    assert.ok(hasScope(toks, 'add', 'entity.name.function.pooriaia'));
+    assert.ok(hasScope(toks, 'as', 'keyword.declaration.pooriaia'));
+    assert.ok(hasScope(toks, 'Int', 'storage.type.pooriaia'));
   });
 
   it('highlights type declarations', async () => {
     const toks = await tokenizeLine('type Point { x as Int }');
-    assert.ok(hasScope(toks, 'type', 'keyword.declaration.poria'));
-    assert.ok(hasScope(toks, 'Point', 'entity.name.type.poria'));
-    assert.ok(hasScope(toks, 'Int', 'storage.type.poria'));
+    assert.ok(hasScope(toks, 'type', 'keyword.declaration.pooriaia'));
+    assert.ok(hasScope(toks, 'Point', 'entity.name.type.pooriaia'));
+    assert.ok(hasScope(toks, 'Int', 'storage.type.pooriaia'));
   });
 
   it('highlights strings with escapes', async () => {
     const toks = await tokenizeLine('print("a\\nb")');
-    const str = toks.find((t) => t.text.includes('a') && t.scopes.includes('string.quoted.double.poria'));
+    const str = toks.find((t) => t.text.includes('a') && t.scopes.includes('string.quoted.double.pooriaia'));
     assert.ok(str, 'string scope present');
-    const esc = toks.find((t) => t.text === '\\n' && t.scopes.includes('constant.character.escape.poria'));
+    const esc = toks.find((t) => t.text === '\\n' && t.scopes.includes('constant.character.escape.pooriaia'));
     assert.ok(esc, 'escape scope present');
   });
 
   it('highlights numbers incl. hex and floats', async () => {
     let toks = await tokenizeLine('let x be 0xFF.');
-    assert.ok(hasScope(toks, '0xFF', 'constant.numeric.hex.poria'));
+    assert.ok(hasScope(toks, '0xFF', 'constant.numeric.hex.pooriaia'));
     toks = await tokenizeLine('let pi be 3.14.');
-    assert.ok(hasScope(toks, '3.14', 'constant.numeric.decimal.poria'));
+    assert.ok(hasScope(toks, '3.14', 'constant.numeric.decimal.pooriaia'));
     toks = await tokenizeLine('set x to 5.');
-    assert.ok(hasScope(toks, '5', 'constant.numeric.decimal.poria'));
-    assert.ok(hasScope(toks, '.', 'punctuation.terminator.poria'));
+    assert.ok(hasScope(toks, '5', 'constant.numeric.decimal.pooriaia'));
+    assert.ok(hasScope(toks, '.', 'punctuation.terminator.pooriaia'));
   });
 
   it('highlights comments', async () => {
     const toks = await tokenizeLine('let x be 1. # note');
     const c = toks.find((t) => t.text.startsWith('#'));
-    assert.ok(c && c.scopes.includes('comment.line.number-sign.poria'));
+    assert.ok(c && c.scopes.includes('comment.line.number-sign.pooriaia'));
   });
 
   it('highlights prelude calls and plain calls', async () => {
     const toks = await tokenizeLine('print(triple(4)).');
-    assert.ok(hasScope(toks, 'print', 'support.function.poria'));
-    assert.ok(hasScope(toks, 'triple', 'variable.function.poria'));
+    assert.ok(hasScope(toks, 'print', 'support.function.pooriaia'));
+    assert.ok(hasScope(toks, 'triple', 'variable.function.pooriaia'));
   });
 
   it('highlights booleans and nil', async () => {
     let toks = await tokenizeLine('let ok be true.');
-    assert.ok(hasScope(toks, 'true', 'constant.language.boolean.poria'));
+    assert.ok(hasScope(toks, 'true', 'constant.language.boolean.pooriaia'));
     toks = await tokenizeLine('let v be nil.');
-    assert.ok(hasScope(toks, 'nil', 'constant.language.nil.poria'));
+    assert.ok(hasScope(toks, 'nil', 'constant.language.nil.pooriaia'));
   });
 
   it('flags invalid = (no = operator in POORIA)', async () => {
     const toks = await tokenizeLine('x = 1');
-    assert.ok(toks.some((t) => t.scopes.includes('invalid.illegal.poria')),
+    assert.ok(toks.some((t) => t.scopes.includes('invalid.illegal.pooriaia')),
       'invalid scope on =');
   });
 
   it('member access vs statement terminator', async () => {
     const toks = await tokenizeLine('origin.x.');
-    assert.ok(hasScope(toks, '.', 'punctuation.accessor.poria'));
+    assert.ok(hasScope(toks, '.', 'punctuation.accessor.pooriaia'));
     const last = toks.filter((t) => t.text === '.');
-    assert.ok(last.some((t) => t.scopes.includes('punctuation.terminator.poria')));
+    assert.ok(last.some((t) => t.scopes.includes('punctuation.terminator.pooriaia')));
   });
 
   it('spans multi-line strings', async () => {
@@ -149,9 +149,9 @@ describe('TextMate grammar', () => {
     const t2 = r2.tokens.map((t: any) => ({
       text: l2.slice(t.startIndex, t.endIndex), scopes: t.scopes.join(' '),
     }));
-    assert.ok(t2.some((t: any) => t.scopes.includes('string.quoted.double.poria')),
+    assert.ok(t2.some((t: any) => t.scopes.includes('string.quoted.double.pooriaia')),
       'continues string on next line');
-    assert.ok(t2.some((t: any) => t.text === '.' && t.scopes.includes('punctuation.terminator.poria')),
+    assert.ok(t2.some((t: any) => t.text === '.' && t.scopes.includes('punctuation.terminator.pooriaia')),
       'terminator after string closes');
   });
 });

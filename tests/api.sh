@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # POORIA Language API tests (api/): the envelope protocol over real
 # HTTP, CRUD + compiler jobs, the language->API->database chain driven
-# through client.por/demo.por, persistence across a restart and the
+# through client.pooria/demo.pooria, persistence across a restart and the
 # disabled-exec (501) path. Like tests/stdlib.sh this suite is POSIX:
 # Windows CI runs unit/pkg/integration/package only.
 set -u
@@ -85,12 +85,12 @@ wait_or_kill() {
   wait "$pid" 2>/dev/null
 }
 
-# start_server PORT DB [extra env...] — launches api/server.por and
+# start_server PORT DB [extra env...] — launches api/server.pooria and
 # waits until it accepts connections. Echoes the PID.
 start_server() {
   local port="$1" db="$2"; shift 2
   env "$@" POR_API_PORT="$port" POR_API_DB="$db" \
-      POR_API_POR="$ROOTDIR/$POR" "$POR" api/server.por \
+      POR_API_POR="$ROOTDIR/$POR" "$POR" api/server.pooria \
       > "$TMP/server-$port.log" 2>&1 &
   local pid=$!
   if wait_port "$port" 250; then
@@ -192,11 +192,11 @@ del_check() {
 }
 
 # --- static checks ----------------------------------------------------------
-contains "api check envelope" 0 "OK" $POR check api/envelope.por
-contains "api check server" 0 "OK" $POR check api/server.por
-contains "api check client" 0 "OK" $POR check api/client.por
-contains "api check demo" 0 "OK" $POR check api/demo.por
-contains "api check lsp" 0 "OK" $POR check api/lsp.por
+contains "api check envelope" 0 "OK" $POR check api/envelope.pooria
+contains "api check server" 0 "OK" $POR check api/server.pooria
+contains "api check client" 0 "OK" $POR check api/client.pooria
+contains "api check demo" 0 "OK" $POR check api/demo.pooria
+contains "api check lsp" 0 "OK" $POR check api/lsp.pooria
 
 # --- phase A: envelope protocol over real HTTP ------------------------------
 PORT_A=$((19780 + ($$ % 100)))
@@ -308,7 +308,7 @@ post_check "hover stdlib" "$L/api/hover" \
   '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
   '"found":true' '"kind":"function"' '"module":"Strings"' \
   '"signature":"split(t as Text, sep as Text) as List[Any]"' \
-  '"source":"lib/Strings.por"' '"engine":"sema"'
+  '"source":"lib/Strings.pooria"' '"engine":"sema"'
 post_check "hover prelude" "$L/api/hover" '{"source":"print(1).","line":0,"col":0}' 200 \
   '"kind":"prelude"' '"signature":"print(v as Any) as Void"' \
   'Write v to stdout'
@@ -342,7 +342,7 @@ post_check "definition local" "$L/api/definition" \
   '"found":true' '"source":"<document>"' '"line":0' '"col":9'
 post_check "definition stdlib" "$L/api/definition" \
   '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
-  '"source":"lib/Strings.por"' '"kind":"function"'
+  '"source":"lib/Strings.pooria"' '"kind":"function"'
 post_check "definition prelude" "$L/api/definition" '{"source":"print(1).","line":0,"col":0}' 200 \
   '"found":true' '"kind":"prelude"' '"line":-1'
 post_check "definition not found" "$L/api/definition" \
@@ -409,26 +409,26 @@ S="http://127.0.0.1:$PORT_S"
 # verbatim; \" and \n are the JSON escapes the server parses)
 # multi-file sources: request bodies are single-quoted (verbatim),
 # with JSON escapes \" (embedded quote) and \n (newline) in values
-SDOCS='[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]'
+SDOCS='[{"uri":"file:///w/a.pooria","text":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.pooria","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]'
 
 post_check "sync documents" "$S/api/lsp/sync" \
-  '{"root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]}' 200 \
-  '"docs":2' '"file:///w/a.por":1' '"file:///w/b.por":1'
+  '{"root":"/w","documents":[{"uri":"file:///w/a.pooria","text":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.pooria","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]}' 200 \
+  '"docs":2' '"file:///w/a.pooria":1' '"file:///w/b.pooria":1'
 
 post_check "semantic cross-file definition" "$S/api/definition" \
-  '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///w/a.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":2,"col":12}' 200 \
-  '"found":true' '"uri":"file:///w/b.por"' '"line":0' '"kind":"function"' \
-  '"id":"file:///w/b.por##function#greet#0"' '"engine":"sema"' \
+  '{"source":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///w/a.pooria","root":"/w","documents":[{"uri":"file:///w/a.pooria","text":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.pooria","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":2,"col":12}' 200 \
+  '"found":true' '"uri":"file:///w/b.pooria"' '"line":0' '"kind":"function"' \
+  '"id":"file:///w/b.pooria##function#greet#0"' '"engine":"sema"' \
   '"signature":"greet(n as Text) as Text"' '"range"'
 
 post_check "semantic cross-file references" "$S/api/references" \
-  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9}' 200 \
-  '"count":2' '"file:///w/a.por"' '"file:///w/b.por"' '"is_decl":true' \
+  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.pooria","root":"/w","documents":[{"uri":"file:///w/a.pooria","text":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.pooria","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9}' 200 \
+  '"count":2' '"file:///w/a.pooria"' '"file:///w/b.pooria"' '"is_decl":true' \
   '"is_decl":false' '"length":5'
 
 post_check "semantic cross-file rename" "$S/api/rename" \
-  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9,"new_name":"welcome"}' 200 \
-  '"ok":true' '"count":2' '"new_text":"welcome"' '"uri":"file:///w/a.por"'
+  '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.pooria","root":"/w","documents":[{"uri":"file:///w/a.pooria","text":"use \"b.pooria\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.pooria","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9,"new_name":"welcome"}' 200 \
+  '"ok":true' '"count":2' '"new_text":"welcome"' '"uri":"file:///w/a.pooria"'
 post_check "semantic hover type and id" "$S/api/hover" \
   '{"source":"function add(x as Int, y as Int) as Int\n  return x + y.\nend\nlet z as Int be add(1, 2).","line":3,"col":16}' 200 \
   '"found":true' '"signature":"add(x as Int, y as Int) as Int"' \
@@ -466,11 +466,11 @@ post_check "semantic member hover stdlib" "$S/api/hover" \
 
 wait_or_kill "$SRV_S" 20
 
-# --- phase B: language -> API -> database through client.por + demo --------
+# --- phase B: language -> API -> database through client.pooria + demo --------
 PORT_B=$((19980 + ($$ % 100)))
 SRV_B=$(start_server "$PORT_B" "$TMP/b.db")
 [ -n "$SRV_B" ] || { echo "api: FAIL could not start phase B server"; exit 1; }
-demo_out=$(POR_API_BASE="http://127.0.0.1:$PORT_B" $POR api/demo.por 2>"$TMP/demo.err")
+demo_out=$(POR_API_BASE="http://127.0.0.1:$PORT_B" $POR api/demo.pooria 2>"$TMP/demo.err")
 demo_status=$?
 want=$(printf 'health up\nversion 0.1.0\nsaved 1\nlisted 1\ngot hello\ncheck good true\ncheck bad false\nrun exit 0\nrun out hello from the api\nupdated 200\nrerun out hello again\nruns 2\ndeleted 204\nafter 404')
 if [ "$demo_status" != 0 ]; then

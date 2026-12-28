@@ -29,7 +29,7 @@ First release of the POORIA language extension.
   imported record types.
 - Hover with signatures and doc comments (workspace, prelude, stdlib).
 - Go to definition (workspace files; stdlib jumps into the bundled
-  `lib/*.por` sources), references, rename (user symbols only; prelude and
+  `lib/*.pooria` sources), references, rename (user symbols only; prelude and
   stdlib protected), document & workspace symbols, document highlights.
 - Signature help, semantic tokens, document formatting.
 - Quick fixes: add the missing `use` **and** qualify the name so the result
@@ -40,7 +40,7 @@ First release of the POORIA language extension.
 
 - Run / Check / Build / Disassemble the active file through the real CLI.
 - Select Compiler Executable (verified with `por version`), New Project
-  (creates `main.por` + `helpers.por`, verified with `por check`),
+  (creates `main.pooria` + `helpers.pooria`, verified with `por check`),
   Open Documentation, Restart Language Server, Show Output.
 - Status bar showing the resolved compiler; **POORIA** Output channel logs
   every compiler invocation and its exit code.
@@ -51,7 +51,7 @@ First release of the POORIA language extension.
   `PATH`, always verified with `por version`.
 - argv-safe process layer (no shell), timeouts with SIGKILL, output caps,
   AbortSignal cancellation.
-- Standard-library catalog generated from `lib/*.por` (6 modules, 115
+- Standard-library catalog generated from `lib/*.pooria` (6 modules, 115
   symbols) with module header docs; test suite fails if it drifts.
 - 89 automated tests: unit (lexer/analyzer/formatter/diagnostics/index),
   TextMate grammar, snippets compiled by the real compiler, full compiler

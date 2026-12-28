@@ -43,7 +43,7 @@
           "pooria"
         ],
         "extensions": [
-          ".por"
+          ".pooria"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -51,7 +51,7 @@
     "grammars": [
       {
         "language": "pooria",
-        "scopeName": "source.poria",
+        "scopeName": "source.pooriaia",
         "path": "./syntaxes/pooria.tmLanguage.json"
       }
     ],
@@ -142,7 +142,7 @@
         "pooria.check.onSave": {
           "type": "boolean",
           "default": true,
-          "description": "Run `por check` when a .por file is saved."
+          "description": "Run `por check` when a .pooria file is saved."
         },
         "pooria.check.onType": {
           "type": "boolean",

@@ -42,4 +42,4 @@ make clean && make -j2 && make test
 ```
 
 The addon that exposes this engine to POORIA lives in this repository
-(`ext/pooriadb_ext.c`, `lib/PooriaDB.por`); see `docs/POORIADB.md`.
+(`ext/pooriadb_ext.c`, `lib/PooriaDB.pooria`); see `docs/POORIADB.md`.

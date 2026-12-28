@@ -118,7 +118,7 @@ char *sdk_resolve_entry(const char *explicit_path, char *err, size_t errsz) {
       free(mp);
     }
   }
-  const char *cands[] = {"src/main.pooria", "src/main.por", "main.por", "main.pooria"};
+  const char *cands[] = {"src/main.pooria", "src/main.pooria", "main.pooria", "main.pooria"};
   for (size_t i = 0; i < sizeof cands / sizeof cands[0]; i++) {
     char *c = fs_join(base, cands[i]);
     if (file_exists(c)) {
@@ -129,7 +129,7 @@ char *sdk_resolve_entry(const char *explicit_path, char *err, size_t errsz) {
   }
   free(base);
   snprintf(err, errsz,
-           "no entry file found (expected src/main.pooria or main.por, or a "
+           "no entry file found (expected src/main.pooria or main.pooria, or a "
            "\"main\" field in pooria.json; pass a file explicitly)");
   return NULL;
 }
@@ -382,7 +382,7 @@ int sdk_docs(int argc, char **argv) {
     if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
       printf("usage: por docs [paths...] [-o DIR] [--json]\n"
              "  extract doc comments (# lines above declarations)\n"
-             "  no paths: lib/*.por (stdlib) plus any project lib/ and src/\n");
+             "  no paths: lib/*.pooria (stdlib) plus any project lib/ and src/\n");
       for (int j = 0; j < paths.len; j++) free(paths.items[j]);
       vec_free(&paths);
       return 0;
@@ -397,15 +397,15 @@ int sdk_docs(int argc, char **argv) {
     } else vec_push(&paths, por_strdup(a));
   }
   if (paths.len == 0) {
-    sdk_walk("lib", ".por", NULL, &paths);
-    sdk_walk("src", ".por", NULL, &paths);
+    sdk_walk("lib", ".pooria", NULL, &paths);
+    sdk_walk("src", ".pooria", NULL, &paths);
   }
   /* expand directories */
   Vec files;
   vec_init(&files);
   for (int i = 0; i < paths.len; i++) {
     const char *p = paths.items[i];
-    if (fs_is_dir(p)) sdk_walk(p, ".por", ".pooria", &files);
+    if (fs_is_dir(p)) sdk_walk(p, ".pooria", ".pooria", &files);
     else if (fs_exists(p)) vec_push(&files, por_strdup(p));
     else {
       fprintf(stderr, "por docs: no such path '%s'\n", p);
@@ -831,7 +831,7 @@ int sdk_lint(int argc, char **argv) {
   vec_init(&paths);
   for (int i = 0; i < argc; i++) {
     if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-      printf("usage: por lint [paths...]\n  static style checks over .por sources (default: lib/ src/)\n");
+      printf("usage: por lint [paths...]\n  static style checks over .pooria sources (default: lib/ src/)\n");
       for (int j = 0; j < paths.len; j++) free(paths.items[j]);
       vec_free(&paths);
       return 0;
@@ -841,12 +841,12 @@ int sdk_lint(int argc, char **argv) {
   Vec files;
   vec_init(&files);
   if (paths.len == 0) {
-    sdk_walk("lib", ".por", NULL, &files);
-    sdk_walk("src", ".por", NULL, &files);
+    sdk_walk("lib", ".pooria", NULL, &files);
+    sdk_walk("src", ".pooria", NULL, &files);
   } else {
     for (int i = 0; i < paths.len; i++) {
       const char *p = paths.items[i];
-      if (fs_is_dir(p)) sdk_walk(p, ".por", ".pooria", &files);
+      if (fs_is_dir(p)) sdk_walk(p, ".pooria", ".pooria", &files);
       else if (fs_exists(p)) vec_push(&files, por_strdup(p));
       else {
         fprintf(stderr, "por lint: no such path '%s'\n", p);

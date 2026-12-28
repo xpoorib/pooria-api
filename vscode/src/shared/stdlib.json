@@ -2,7 +2,7 @@
   "modules": [
     {
       "name": "App",
-      "bundled": "lib/App.por",
+      "bundled": "lib/App.pooria",
       "symbols": [
         {
           "name": "error_make",
@@ -1461,7 +1461,7 @@
     },
     {
       "name": "Async",
-      "bundled": "lib/Async.por",
+      "bundled": "lib/Async.pooria",
       "symbols": [
         {
           "name": "async_spawn",
@@ -2089,7 +2089,7 @@
     },
     {
       "name": "Collections",
-      "bundled": "lib/Collections.por",
+      "bundled": "lib/Collections.pooria",
       "symbols": [
         {
           "name": "list_push",
@@ -2553,7 +2553,7 @@
     },
     {
       "name": "Crypto",
-      "bundled": "lib/Crypto.por",
+      "bundled": "lib/Crypto.pooria",
       "symbols": [
         {
           "name": "crypto_sha256",
@@ -3367,7 +3367,7 @@
     },
     {
       "name": "Database",
-      "bundled": "lib/Database.por",
+      "bundled": "lib/Database.pooria",
       "symbols": [
         {
           "name": "db_open",
@@ -4188,7 +4188,7 @@
     },
     {
       "name": "Files",
-      "bundled": "lib/Files.por",
+      "bundled": "lib/Files.pooria",
       "symbols": [
         {
           "name": "read_file",
@@ -4439,7 +4439,7 @@
     },
     {
       "name": "IO",
-      "bundled": "lib/IO.por",
+      "bundled": "lib/IO.pooria",
       "symbols": [
         {
           "name": "read_line",
@@ -4484,7 +4484,7 @@
     },
     {
       "name": "JSON",
-      "bundled": "lib/JSON.por",
+      "bundled": "lib/JSON.pooria",
       "symbols": [
         {
           "name": "json_encode",
@@ -4688,7 +4688,7 @@
     },
     {
       "name": "Math",
-      "bundled": "lib/Math.por",
+      "bundled": "lib/Math.pooria",
       "symbols": [
         {
           "name": "sqrt",
@@ -4989,7 +4989,7 @@
     },
     {
       "name": "Network",
-      "bundled": "lib/Network.por",
+      "bundled": "lib/Network.pooria",
       "symbols": [
         {
           "name": "net_tcp_connect",
@@ -5835,7 +5835,7 @@
     },
     {
       "name": "PooriaDB",
-      "bundled": "lib/PooriaDB.por",
+      "bundled": "lib/PooriaDB.pooria",
       "symbols": [
         {
           "name": "pdb_open",
@@ -6060,7 +6060,7 @@
     },
     {
       "name": "Strings",
-      "bundled": "lib/Strings.por",
+      "bundled": "lib/Strings.pooria",
       "symbols": [
         {
           "name": "str_length",
@@ -6515,7 +6515,7 @@
     },
     {
       "name": "System",
-      "bundled": "lib/System.por",
+      "bundled": "lib/System.pooria",
       "symbols": [
         {
           "name": "sys_args",
@@ -6734,7 +6734,7 @@
           "name": "args",
           "kind": "function",
           "detail": "function args() as List[Any]",
-          "doc": "Arguments passed after the script path (`por run app.por a b` -> [\"a\", \"b\"]).",
+          "doc": "Arguments passed after the script path (`por run app.pooria a b` -> [\"a\", \"b\"]).",
           "params": [],
           "ret": "List[Any]"
         },
@@ -6982,7 +6982,7 @@
     },
     {
       "name": "Time",
-      "bundled": "lib/Time.por",
+      "bundled": "lib/Time.pooria",
       "symbols": [
         {
           "name": "now_ms",
@@ -7069,7 +7069,7 @@
     },
     {
       "name": "UI",
-      "bundled": "lib/UI.por",
+      "bundled": "lib/UI.pooria",
       "symbols": [
         {
           "name": "ui_new",
@@ -7889,7 +7889,7 @@
     },
     {
       "name": "Web",
-      "bundled": "lib/Web.por",
+      "bundled": "lib/Web.pooria",
       "symbols": [
         {
           "name": "web_http_request",

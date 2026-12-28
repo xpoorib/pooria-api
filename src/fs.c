@@ -133,7 +133,7 @@ int fs_write_file(const char *path, const void *data, size_t len) {
   static unsigned long seq = 0;
   size_t plen = strlen(path);
   char *tmp = por_alloc(plen + 48);
-  snprintf(tmp, plen + 48, "%s.por-tmp.%ld.%lu", path,
+  snprintf(tmp, plen + 48, "%s.pooria-tmp.%ld.%lu", path,
            (long)fs_getpid(), ++seq);
   FILE *f = fopen(tmp, "wb");
   if (!f) { free(tmp); return -1; }

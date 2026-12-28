@@ -74,7 +74,7 @@ endif
 
 # POORIADB: the standalone PooriaDB engine (vendor/pooriadb, pinned
 # snapshot of xpoorib/pooria-db) linked as a static library and exposed
-# through ext/pooriadb_ext.c + lib/PooriaDB.por. The engine is POSIX-only
+# through ext/pooriadb_ext.c + lib/PooriaDB.pooria. The engine is POSIX-only
 # (flock/pread/pthreads), so it defaults off on Windows; `make
 # POR_POORIADB=1` opts in where the toolchain supports it. Storage is
 # PooriaDB's own -- no SQLite involved (docs/POORIADB.md).
@@ -129,8 +129,8 @@ $(POORIADB_LIB): $(POORIADB_OBJS)
 	@mkdir -p build
 	ar rcs $@ $(POORIADB_OBJS)
 
-# embedded standard-library sources (generated from lib/*.por)
-src/stdlib_gen.c: lib/*.por tools/embed.py
+# embedded standard-library sources (generated from lib/*.pooria)
+src/stdlib_gen.c: lib/*.pooria tools/embed.py
 	$(PYTHON) tools/embed.py lib src/stdlib_gen.c
 
 src/stdlib_gen.h: src/stdlib_gen.c

@@ -48,7 +48,7 @@ Post-fix results: `unit: 165 checks, 0 failures` · `integration: 31 passed, 0 f
 ### F-1 · Every compile leaks its `Source` — **Severity: Medium** · Status: FIXED
 
 - **Component**: `src/compile.c`, `src/source.c`
-- **Repro**: `ASAN_OPTIONS=detect_leaks=1 ./por run hello.por` →
+- **Repro**: `ASAN_OPTIONS=detect_leaks=1 ./por run hello.pooria` →
   `LeakSanitizer: 56 bytes in 3 allocation(s)`; traces:
   `source_from_string` ← `cs_compile_file` / `cs_compile_string` /
   `cs_compile_snippet` / `use_hook`.
@@ -101,7 +101,7 @@ Post-fix results: `unit: 165 checks, 0 failures` · `integration: 31 passed, 0 f
 ### F-5 · `.pbc` loader strings never freed — **Severity: Medium** · Status: FIXED
 
 - **Component**: `src/format.c`, `src/bc.c`, `src/bc.h`
-- **Repro**: `por build x.por -o x.pbc && ASAN_OPTIONS=detect_leaks=1 ./por run x.pbc`
+- **Repro**: `por build x.pooria -o x.pbc && ASAN_OPTIONS=detect_leaks=1 ./por run x.pbc`
   → `52 bytes in 2 allocations` from `rd_str` ← `pbc_load` (module/proto names);
   same for `por dis`.
 - **Root cause**: `image_free` releases the *arrays* (`global_names`,
@@ -159,11 +159,11 @@ Post-fix results: `unit: 165 checks, 0 failures` · `integration: 31 passed, 0 f
   position tests green).
 - **Test**: same nested-10k input now completes in **< 0.1 s**; full suites green.
 
-### F-8 · `.por` fallback skipped for paths containing `..` — **Severity: Medium** · Status: FIXED
+### F-8 · `.pooria` fallback skipped for paths containing `..` — **Severity: Medium** · Status: FIXED
 
 - **Component**: `src/compile.c` (`use_hook`)
 - **Repro** (before fix): `use "../pkg/lib/util".` →
-  `cannot load module "../pkg/lib/util"` although `util.por` exists
+  `cannot load module "../pkg/lib/util"` although `util.pooria` exists
   (the extension probe `!strchr(path, '.')` saw the dots in `..`).
 - **Root cause**: extension detection tested the whole path instead of the
   basename.
@@ -174,7 +174,7 @@ Post-fix results: `unit: 165 checks, 0 failures` · `integration: 31 passed, 0 f
 ### F-9 · No import sandbox — **Severity: Info (deferred by design)** · Status: DOCUMENTED
 
 - **Component**: `src/compile.c` (`use_hook`)
-- **Repro**: `use "../../../../../../tmp/evil2/secret.por".` from a nested
+- **Repro**: `use "../../../../../../tmp/evil2/secret.pooria".` from a nested
   directory **loads the file** (2 modules compiled).
 - **Assessment**: quoted relative imports resolve against the importing file's
   directory with OS-level `..` handling — the same semantics as ES modules and
@@ -253,7 +253,7 @@ Baseline re-verified before any change: `make` 0 warnings; `make test`
 5. **Benchmarks** — no reproducible benchmark harness yet (master prompt
    item 11); must exist *before* any optimization work.
 6. **Stdlib audit pass** (master prompt item 7) — no full consistency/error-
-   handling audit of `lib/*.por` has been run since the backend phase.
+   handling audit of `lib/*.pooria` has been run since the backend phase.
 
 ## C. Final state of this addendum
 
@@ -273,7 +273,7 @@ Baseline before changes: 197/149/34/69 green, 0 warnings.
 | ID | Severity | Finding | Status |
 |---|---|---|---|
 | T-1 | High (correctness) | `type_compatible` accepted `Nil` into **every** type, violating spec §5.3 rule 2 ("nil flows only into Any"): `let x as Text be nil.` type-checked (the VM later raised a runtime fault, so no memory-safety hole — but static typing failed its job) | **Fixed** in `src/type.c`; spec rule 2 reworded; 29 new unit checks (full §5.3 compatibility matrix + nil-annotation table cases) |
-| S-1 | High (stdlib) | `lib/Files.por` called bare `split` instead of `Strings.split` — `use Files.` failed to compile for **every** program; no test exercised the Files module | **Fixed**; new `files-roundtrip` integration test (write/read/append/exists/is_file/is_dir/list/mkdir/remove + catchable `io` error) |
+| S-1 | High (stdlib) | `lib/Files.pooria` called bare `split` instead of `Strings.split` — `use Files.` failed to compile for **every** program; no test exercised the Files module | **Fixed**; new `files-roundtrip` integration test (write/read/append/exists/is_file/is_dir/list/mkdir/remove + catchable `io` error) |
 | S-2 | High (DoS) | `Strings.count(t, "")` looped forever (`find("")` returns 0 and the empty needle never advanced `pos`) — any program with user-supplied needles could hang | **Fixed** (empty needle counts 0, documented); covered by `stdlib-edges` |
 | D-4 | Doc | README claimed spec includes the "stdlib surface"; spec had no standard-library section | **Fixed** — new **spec §12** documents all six modules with audited edge semantics (slice clamping, find -1/0, non-overlapping count, sort in place, repeat guards, `io`/`fault` error model, monotonic clock, date map keys) |
 | P-4 | Missing | No benchmark harness (master prompt item 11; deferred three times) | **Fixed** — `bench/` (7 programs + deterministic 2000-function compile target), `bench/run.sh` (median/min of 7 runs after warmup, µs), `make bench`, methodology + honesty rules in `bench/README.md` |
@@ -311,7 +311,7 @@ Windows runner.
 | ID | Severity | Finding | Fix |
 |---|---|---|---|
 | W-1 | Blocker | POSIX-only APIs: two-arg `mkdir`, `lstat`, `PATH_MAX`, unconditional `<sys/wait.h>`, `fork`/`execvp`/`setenv` subprocesses, `mkstemp`, `mkdtemp` | `src/portable.h` shims; `_spawnvp` subprocess implementations in `publish.c` and `http.c` (still no shell); C11 `"wbx"` exclusive-create temp files; portable `mktmp` in tests |
-| W-2 | Blocker | MSYS2 path forms: native `por.exe` sees argv converted by the runtime but not env values, `file://` URLs in JSON, or text inside generated `.por` files | both shell suites normalize `$TMP` once with `cygpath -m` so bash, the CRT and expected-output comparisons agree; Linux has no `cygpath` and stays byte-identical |
+| W-2 | Blocker | MSYS2 path forms: native `por.exe` sees argv converted by the runtime but not env values, `file://` URLs in JSON, or text inside generated `.pooria` files | both shell suites normalize `$TMP` once with `cygpath -m` so bash, the CRT and expected-output comparisons agree; Linux has no `cygpath` and stays byte-identical |
 | W-3 | Blocker | `./tests/unit` → `tests/unit.exe`: bash does not exec a slash-path without the suffix | `EXEEXT` in the Makefile run recipes; `./por.exe` fallbacks in the suites; CI steps call `.exe` explicitly |
 | W-4 | High | Windows CRT text mode translated `\n` → `\r\n` on redirected stdout — every golden-output comparison failed | `cli.c` sets stdout/stderr `_O_BINARY` when not a tty (LF for pipes/files, CRLF for interactive consoles; stdin stays text) |
 | W-5 | High | 1 MB default Windows stack exhausted before the spec §9 nesting guards fired (exit 127, no diagnostic) | link with `-Wl,--stack,33554432` on Windows; guard thresholds unchanged |
@@ -361,7 +361,7 @@ was collected at `a8a63d0`.
 | `make test-asan` | exit 0 — 0 sanitizer findings |
 | `vscode/ npm test` | **89 passing** (after `npm install`; fresh checkouts have no `node_modules`) |
 | `make bench` | 9 cases, harness operational (machine-dependent, no cross-language claims) |
-| `examples/*.por` | stats OK, wordcount OK, **fizzbuzz FAILS to compile** |
+| `examples/*.pooria` | stats OK, wordcount OK, **fizzbuzz FAILS to compile** |
 | GitHub Actions `main` | CI ✅ (Ubuntu, ASan, Windows) · **Package validation ❌ (exit 127)** |
 | Stubs | `fmt`/`test`/`lsp`/`dbg` exit 2 with honest message ✓ |
 | `grep TODO/FIXME/HACK src/` | none ✓ |
@@ -377,14 +377,14 @@ in earlier addenda.
 | ID | Finding | Evidence |
 |---|---|---|
 | H-1 | **README's opening FizzBuzz snippet does not compile** — `else` + newline + `if` is absorbed as an `else if` chain (one shared `end`), but the snippet closes each level separately | extracted ```pooria block → `por check` exit 1, `line 15: unexpected 'end' at top level` |
-| H-2 | **`examples/fizzbuzz.por` does not compile** — same defect; the flagship example is broken | `por check examples/fizzbuzz.por` exit 1 (identical diagnostic) |
+| H-2 | **`examples/fizzbuzz.pooria` does not compile** — same defect; the flagship example is broken | `por check examples/fizzbuzz.pooria` exit 1 (identical diagnostic) |
 | H-3 | **Specification self-contradiction**: §6 grammar (`if_stmt := … { "else" "if" … } … "end"`, line 345) matches the parser (chain, one `end`); §11 EBNF (line 564, recursive `else ( if_stmt | block )`) mandates the nested form with per-level `end`s. README and the example follow §11 and are invalid under the implementation; §1.1 follows §6 | `spec/POORIA.md` lines 345 vs 564; parser behavior |
 | H-4 | **Package-validation workflow fails on `main`** (exit 127): step runs `./tests/pkg` but `make` builds only `all: por` — the binary never exists. Red quality gate since the workflow's introduction; raw logs live on a host unreachable from this sandbox, diagnosed from the workflow file + exit code | run `49284730854`, job `validate`, exit 127; `Makefile: all: por` |
 
 ### Medium
 | ID | Finding |
 |---|---|
-| M-1 | No test or CI job compiles/runs `examples/*.por` — H-2 went undetected |
+| M-1 | No test or CI job compiles/runs `examples/*.pooria` — H-2 went undetected |
 | M-2 | VS Code extension tests (89) are **not wired into any CI workflow** |
 | M-3 | No fuzzing infrastructure (lexer/parser/`.pbc`/JSON/zip) |
 | M-4 | No macOS CI; macOS support remains "expected, unverified" |
@@ -436,7 +436,7 @@ closed: H-1, H-2, H-3, H-4, M-1, M-2, M-7.
 | Finding | Reproduction |
 |---|---|
 | H-1 | README ```pooria block → `por check` exit 1, `line 15: unexpected 'end'` |
-| H-2 | `por check examples/fizzbuzz.por` exit 1, same diagnostic |
+| H-2 | `por check examples/fizzbuzz.pooria` exit 1, same diagnostic |
 | H-3 | `spec/POORIA.md` line 345 (chain, one `end`) vs line 564 (recursive, per-level `end`) |
 | H-4 | `make` then `./tests/pkg` → 127 (Makefile `all: por` builds no test binary) |
 | M-1 | no workflow/Makefile target compiles `examples/` |
@@ -446,7 +446,7 @@ closed: H-1, H-2, H-3, H-4, M-1, M-2, M-7.
 ## 1.2 Fixes
 
 - **H-1/H-2/H-3 (docs + spec, no parser change):** README snippet and
-  `examples/fizzbuzz.por` rewritten in chain form; §11 EBNF line 564
+  `examples/fizzbuzz.pooria` rewritten in chain form; §11 EBNF line 564
   aligned to the §6 chain grammar (the form the parser implements and
   §1.1 uses); new §6 prose documents that `else` directly followed by
   `if` — across line breaks — is a chain link sharing one `end`, so an
@@ -455,13 +455,13 @@ closed: H-1, H-2, H-3, H-4, M-1, M-2, M-7.
   rejected by the compiler, so no working program changes meaning.
 - **H-4:** `package-validation.yml` build step now
   `make por tests/unit tests/pkg`.
-- **M-1:** new `tests/examples.sh` — every `examples/*.por` must
+- **M-1:** new `tests/examples.sh` — every `examples/*.pooria` must
   `check` and `run`, FizzBuzz output sanity, and the README opening
   snippet must compile; wired into `make test` and `make test-asan`.
 - **M-2:** new `vscode` CI job (`npm ci`, `npm test`) plus a
   **generated-stdlib sync check**: `npm run gen:stdlib` then
   `git diff --exit-code -- vscode/lib` fails the job if committed
-  fixtures drift from `lib/*.por`.
+  fixtures drift from `lib/*.pooria`.
 - **M-7 (REPL session growth):**
   - `CompileSession.a_round`: parser ASTs now allocate in a per-round
     arena; `cs_end_round()` frees diagnostics, releases every owned

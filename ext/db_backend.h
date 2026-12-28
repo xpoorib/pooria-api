@@ -2,7 +2,7 @@
 #define POR_EXT_DB_BACKEND_H
 /* POORIA Database — backend interface.
  *
- * The Database API (lib/Database.por + ext/db_ext.c) talks to a storage
+ * The Database API (lib/Database.pooria + ext/db_ext.c) talks to a storage
  * engine only through this vtable, so adding PostgreSQL or MySQL means
  * implementing these functions in a new file and registering the scheme
  * in db_ext.c's backend table. The SQL text is passed through verbatim;

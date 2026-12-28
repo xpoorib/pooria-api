@@ -73,7 +73,7 @@ VSIX VALIDATION OK
 Checked: `extension/package.json` (parses; name `pooria-language-support`,
 version `0.1.0`, publisher `pooria`, main `./out/client/extension.js`),
 compiled client & server, `out/shared/stdlib.json`, grammar, snippets,
-language configuration, icon, LICENSE, readme, all six bundled `lib/*.por`,
+language configuration, icon, LICENSE, readme, all six bundled `lib/*.pooria`,
 `extension.vsixmanifest`; no `out/test/`, no `src/`, no source maps.
 
 `code --install-extension` could **not** be run: no VS Code CLI exists in

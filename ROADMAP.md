@@ -32,8 +32,8 @@ Exit criterion: nontrivial POORIA programs (several thousand lines) are
 routine.
 
 ### Stage 3 — Front end in POORIA (NOT STARTED)
-Write lexer + parser + AST in POORIA (`bootstrap/lexer.por`,
-`bootstrap/parser.por`). Cross-validate against Stage 1: golden files of
+Write lexer + parser + AST in POORIA (`bootstrap/lexer.pooria`,
+`bootstrap/parser.pooria`). Cross-validate against Stage 1: golden files of
 tokens and AST dumps must match byte-for-byte with the C front end.
 Exit criterion: the POORIA front end parses the full test corpus
 identically.
@@ -60,9 +60,9 @@ compiler builds the POORIA compiler, which then rebuilds itself.)
 |---|---|
 | `por run/build/check/dis/repl/version` | ✅ shipped |
 | `por fmt` (formatter) | ✅ shipped — comments preserved, `--check` mode |
-| `por test` (test runner) | ✅ shipped — runs `*_test.por`, `-v`, `--json` |
+| `por test` (test runner) | ✅ shipped — runs `*_test.pooria`, `-v`, `--json` |
 | SDK commands (`por dev/serve/docs/doctor/db/lint/clean`) | ✅ shipped — docs/SDK.md |
-| Application framework (`lib/App.por`) | ✅ shipped — docs/FRAMEWORK.md |
+| Application framework (`lib/App.pooria`) | ✅ shipped — docs/FRAMEWORK.md |
 | Ecosystem stdlib (Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI) | ✅ shipped — docs/STDLIB.md, docs/POORIADB.md |
 | PooriaDB standalone engine module | ✅ shipped (experimental) — vendored engine linked as a library, `use PooriaDB.`; SQLite-independent; docs/POORIADB.md |
 | package manager | ✅ shipped — `por init/install/remove/update/list/search/info/verify/publish/validate`, `pooria.lock`, SHA-256 integrity, offline cache, configurable/local registry (docs/package-manager.md) |

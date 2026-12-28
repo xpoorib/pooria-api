@@ -63,7 +63,7 @@ name. PRs are never merged by the engineer; the owner merges.
 ## Phase 1 record
 
 - **Objective:** resolve all verified Phase 0 findings.
-- **Fixed:** H-1 (README snippet), H-2 (`examples/fizzbuzz.por`),
+- **Fixed:** H-1 (README snippet), H-2 (`examples/fizzbuzz.pooria`),
   H-3 (spec §6 vs §11 grammar contradiction — §11 now matches the
   implemented chain form; §6 documents newline absorption), H-4
   (package-validation build step), M-1 (examples+README gate),
@@ -75,7 +75,7 @@ name. PRs are never merged by the engineer; the owner merges.
   (1000 rounds, multiline, post-reclamation arity diagnostic).
 - **Changed files:** `src/compile.{c,h}`, `src/sema.c`, `src/repl.c`,
   `tests/unit.c`, `tests/examples.sh` (new), `Makefile`,
-  `README.md`, `examples/fizzbuzz.por`, `spec/POORIA.md`,
+  `README.md`, `examples/fizzbuzz.pooria`, `spec/POORIA.md`,
   `.github/workflows/{ci,package-validation}.yml`.
 - **Known limitations:** failed-sema rounds still leave small persistent
   arena garbage (rolled-back symbols); documented in the audit.

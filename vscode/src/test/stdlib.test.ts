@@ -7,17 +7,17 @@ import { PRELUDE_ENTRIES } from '../shared/prelude';
 const repoRoot = path.join(__dirname, '..', '..', '..');
 
 describe('stdlib catalog', () => {
-  it('covers every module in lib/*.por', () => {
+  it('covers every module in lib/*.pooria', () => {
     const libDir = path.join(repoRoot, 'lib');
-    const files = fs.readdirSync(libDir).filter((f) => f.endsWith('.por')).sort();
+    const files = fs.readdirSync(libDir).filter((f) => f.endsWith('.pooria')).sort();
     const names = STDLIB.map((m) => m.name).sort();
-    assert.deepStrictEqual(names, files.map((f) => f.replace(/\.por$/, '')).sort());
+    assert.deepStrictEqual(names, files.map((f) => f.replace(/\.pooria$/, '')).sort());
   });
 
   it('catalog symbols actually exist in the library sources', () => {
     const libDir = path.join(repoRoot, 'lib');
     for (const m of STDLIB) {
-      const text = fs.readFileSync(path.join(libDir, `${m.name}.por`), 'utf8');
+      const text = fs.readFileSync(path.join(libDir, `${m.name}.pooria`), 'utf8');
       for (const s of m.symbols) {
         const re = new RegExp(
           `\\b(function|native|fix|let|type)\\s+${s.name}\\b`);

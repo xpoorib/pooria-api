@@ -283,8 +283,8 @@ async function runCompilerCheck(doc: TextDocument): Promise<void> {
 
   // same-directory temp file so relative imports resolve correctly
   const dir = path.dirname(fsPath);
-  const base = path.basename(fsPath).replace(/\.por$/, '');
-  const tmp = path.join(dir, `.por-check-${process.pid}-${Math.random().toString(36).slice(2, 8)}.por`);
+  const base = path.basename(fsPath).replace(/\.pooria$/, '');
+  const tmp = path.join(dir, `.pooria-check-${process.pid}-${Math.random().toString(36).slice(2, 8)}.pooria`);
   try {
     fs.writeFileSync(tmp, doc.getText(), 'utf8');
   } catch (err) {
@@ -447,7 +447,7 @@ connection.onCompletion((params: CompletionParams): CompletionItem[] => {
       });
     }
     for (const f of index.all()) {
-      const base = path.basename(f.fsPath, '.por');
+      const base = path.basename(f.fsPath, '.pooria');
       if (base === 'main') continue;
       items.push({
         label: `"${base}"`,
@@ -959,7 +959,7 @@ connection.onCodeAction((params: CodeActionParams): CodeAction[] => {
       // a module qualifier used without `use` (`helpers.triple` with no import)
       for (const f of index.all()) {
         if (f.uri === doc.uri) continue;
-        if (path.basename(f.fsPath, '.por') === name) {
+        if (path.basename(f.fsPath, '.pooria') === name) {
           const rel = importPathBetween(uriToPath(doc.uri), f.fsPath);
           out.push({
             title: `Add 'use "${rel}".'`,
@@ -980,7 +980,7 @@ connection.onCodeAction((params: CodeActionParams): CodeAction[] => {
             (s.kind === 'function' || s.kind === 'native' || s.kind === 'record' ||
              s.kind === 'variable'))) {
           const rel = importPathBetween(uriToPath(doc.uri), f.fsPath);
-          const modName = path.basename(f.fsPath, '.por');
+          const modName = path.basename(f.fsPath, '.pooria');
           const edits: TextEdit[] = [
             TextEdit.insert(importInsertPosition(a), `use "${rel}".\n`),
           ];
@@ -1007,7 +1007,7 @@ connection.onCodeAction((params: CodeActionParams): CodeAction[] => {
       const name = unk[1];
       const candidates = [
         ...STDLIB.map((m) => m.name),
-        ...index.all().map((f) => path.basename(f.fsPath, '.por')),
+        ...index.all().map((f) => path.basename(f.fsPath, '.pooria')),
         ...a.imports.map((i) => i.name),
       ];
       const best = candidates
@@ -1048,7 +1048,8 @@ function importInsertPosition(a: Analysis): Position {
 
 function importPathBetween(fromFile: string, toFile: string): string {
   let rel = path.relative(path.dirname(fromFile), toFile).replace(/\\/g, '/');
-  if (rel.endsWith('.por')) rel = rel.slice(0, -4);
+  if (rel.endsWith('.pooria')) rel = rel.slice(0, -'.pooria'.length);
+  else if (rel.endsWith('.por')) rel = rel.slice(0, -'.por'.length);
   return rel;
 }
 

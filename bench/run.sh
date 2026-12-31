@@ -40,7 +40,7 @@ time_cmd() {
 }
 
 # deterministic compile target: 2000 small functions
-TARGET=bench/.target.por
+TARGET=bench/.target.pooria
 {
   i=1
   while [ "$i" -le 2000 ]; do
@@ -65,8 +65,8 @@ run_case() {
 
 run_case "startup (por help)" "$POR" help
 run_case "compile 2000-function file" "$POR" check "$TARGET"
-for f in bench/fib.por bench/loop.por bench/floats.por bench/strings.por \
-         bench/list.por bench/map.por bench/gc.por; do
+for f in bench/fib.pooria bench/loop.pooria bench/floats.pooria bench/strings.pooria \
+         bench/list.pooria bench/map.pooria bench/gc.pooria; do
   run_case "run ${f#bench/}" "$POR" run "$f"
 done
 

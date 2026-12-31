@@ -64,7 +64,7 @@ async function runPor(
 ): Promise<number | null> {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.document.languageId !== 'pooria') {
-    void vscode.window.showErrorMessage('POORIA: open a .por file first.');
+    void vscode.window.showErrorMessage('POORIA: open a .pooria file first.');
     return null;
   }
   const file = editor.document.uri.fsPath;
@@ -122,7 +122,7 @@ async function checkFile(): Promise<void> {
 async function buildFile(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) return;
-  const out = editor.document.uri.fsPath.replace(/\.por$/, '.pbc');
+  const out = editor.document.uri.fsPath.replace(/\.pooria$/, '.pbc');
   const compiler = await getCompiler();
   if (!compiler) return;
   await runPor(['build'], { postFile: ['-o', out], progressTitle: 'POORIA: building…' });
@@ -170,10 +170,10 @@ async function newProject(): Promise<void> {
   if (!picked?.length) return;
   const dir = picked[0].fsPath;
 
-  const mainPath = path.join(dir, 'main.por');
-  const helpersPath = path.join(dir, 'helpers.por');
+  const mainPath = path.join(dir, 'main.pooria');
+  const helpersPath = path.join(dir, 'helpers.pooria');
   if (fs.existsSync(mainPath) || fs.existsSync(helpersPath)) {
-    void vscode.window.showErrorMessage('POORIA: main.por or helpers.por already exists in that folder.');
+    void vscode.window.showErrorMessage('POORIA: main.pooria or helpers.pooria already exists in that folder.');
     return;
   }
 
@@ -252,7 +252,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: 'file', language: 'pooria' }],
     synchronize: {
-      fileEvents: vscode.workspace.createFileSystemWatcher('**/*.por'),
+      fileEvents: vscode.workspace.createFileSystemWatcher('**/*.pooria'),
       configurationSection: CONFIG,
     },
     outputChannel: output,

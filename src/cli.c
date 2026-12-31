@@ -216,17 +216,18 @@ static void usage(FILE *out) {
     "pooria %s - the POORIA programming language\n"
     "\n"
     "usage:\n"
-    "  por run <file.por>       compile and execute a program\n"
+    "  por run <file.pooria>       compile and execute a program\n"
     "  por run <file.pbc>       execute compiled bytecode\n"
-    "  por build <file.por> [-o out.pbc]\n"
+    "  por build <file.pooria> [-o out.pbc]\n"
     "                           compile to a .pbc bytecode file\n"
-    "  por check <file.por>     parse, analyze and verify without running\n"
-    "  por test [paths...]      run *_test.por programs (see --help)\n"
+    "  por check <file.pooria>     parse, analyze and verify without running\n"
+    "  por test [paths...]      run *_test.pooria or *_test.por programs\n"
     "  por fmt [--check] <path> format source in place (comments kept)\n"
-    "  por dis <file>           disassemble a .por or .pbc file\n"
+    "  por dis <file>           disassemble .pooria, legacy .por, or .pbc\n"
     "  por repl                 start the interactive REPL\n"
-    "  por <file.por>           shorthand for 'por run'\n"
+    "  por <file.pooria>        shorthand for 'por run'\n"
     "  por version              print the version\n"
+    "  source files: .pooria (current) and .por (legacy compatibility)\n"
     "\n"
     "package manager:\n"
     "  por init [directory]     create a new project\n"
@@ -296,7 +297,8 @@ int main(int argc, char **argv) {
     if (!out) {
       snprintf(buf, sizeof buf, "%s", argv[2]);
       char *dot = strrchr(buf, '.');
-      if (dot && strcmp(dot, ".por") == 0) strcpy(dot, ".pbc");
+      if (dot && (strcmp(dot, ".pooria") == 0 || strcmp(dot, ".por") == 0))
+        strcpy(dot, ".pbc");
       else strncat(buf, ".pbc", sizeof buf - strlen(buf) - 1);
       out = buf;
     }
@@ -360,7 +362,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "por %s: not available in this release (see ROADMAP.md)\n", cmd);
     return 2;
   }
-  /* shorthand: por file.por */
+  /* shorthand: por file.pooria */
   if (argc == 2) {
     size_t n = strlen(cmd);
     if (n > 4 && strcmp(cmd + n - 4, ".pbc") == 0) return cmd_run_pbc(cmd);

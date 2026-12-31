@@ -1,4 +1,4 @@
-/* ext/pooriadb_ext.c — PooriaDB native extension (lib/PooriaDB.por).
+/* ext/pooriadb_ext.c — PooriaDB native extension (lib/PooriaDB.pooria).
  *
  * ARCHITECTURE
  *   The standalone PooriaDB engine (vendor/pooriadb, pinned snapshot of
@@ -48,7 +48,7 @@
  * (POR_POORIADB=1). Without it this file still compiles and registers
  * raising stubs under the same names/arities, so `use PooriaDB.` loads
  * on every build and every call fails with a clear catchable fault —
- * which is how tests/pooriadb_test.por detects and skips itself. */
+ * which is how tests/pooriadb_test.pooria detects and skips itself. */
 #ifndef POR_EXT_POORIADB
 
 static Value stub_fault(VM *vm, const char *fn) {

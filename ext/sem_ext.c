@@ -164,11 +164,11 @@ static int uri_to_path(const char *uri, char *out, size_t outsz) {
     if (boundary == '\0' || boundary == '/' || boundary == '\\')
       rel = p + root_len;
   }
-  if (!*rel) rel = "untitled.por";
+  if (!*rel) rel = "untitled.pooria";
   while (*rel == '/' || *rel == '\\') rel++;
 
   /* Reject parent traversal in either portable or Windows separators.
-   * Ordinary dots (including the `.por` suffix) remain untouched. */
+   * Ordinary dots (including `.pooria` and legacy `.por` suffixes) remain untouched. */
   const char *segment = rel;
   for (const char *q = rel;; q++) {
     if (*q == '/' || *q == '\\' || *q == '\0') {

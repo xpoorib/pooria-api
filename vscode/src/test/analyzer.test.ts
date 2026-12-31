@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { analyze, visibleSymbols, declIdOf } from '../shared/analyzer';
 import { WorkspaceIndex, pathToUri } from '../shared/workspaceIndex';
 
-const URI = 'file:///project/main.por';
+const URI = 'file:///project/main.pooria';
 
 describe('analyzer', () => {
   it('finds module symbols with signatures and docs', () => {
@@ -36,11 +36,11 @@ describe('analyzer', () => {
   });
 
   it('tracks imports (module and file forms)', () => {
-    const a = analyze(URI, 'use Math.\nuse "helpers".\nuse "sub/dir/tools.por".\n');
+    const a = analyze(URI, 'use Math.\nuse "helpers".\nuse "sub/dir/tools.pooria".\n');
     assert.deepStrictEqual(a.imports.map((i) => i.name),
       ['Math', 'helpers', 'tools']);
     assert.strictEqual(a.imports[1].path, 'helpers');
-    assert.strictEqual(a.imports[2].path, 'sub/dir/tools.por');
+    assert.strictEqual(a.imports[2].path, 'sub/dir/tools.pooria');
   });
 
   it('resolves locals, params and prelude; flags unknown names', () => {
@@ -176,8 +176,8 @@ describe('analyzer', () => {
 describe('workspace index', () => {
   it('resolves file imports and members across files', () => {
     const idx = new WorkspaceIndex();
-    const helpersPath = '/project/helpers.por';
-    const mainPath = '/project/main.por';
+    const helpersPath = '/project/helpers.pooria';
+    const mainPath = '/project/main.pooria';
     idx.update(pathToUri(helpersPath), helpersPath,
       'function triple(n as Int) as Int\n  return n * 3.\nend\n');
     idx.update(pathToUri(mainPath), mainPath,
@@ -196,7 +196,7 @@ describe('workspace index', () => {
 
   it('resolves stdlib module members via the catalog', () => {
     const idx = new WorkspaceIndex();
-    const mainPath = '/project/m.por';
+    const mainPath = '/project/m.pooria';
     idx.update(pathToUri(mainPath), mainPath, 'use Math.\nprint(to_text(Math.sqrt(4.0))).\n');
     const m = idx.get(pathToUri(mainPath))!;
     const member = m.analysis.occurrences.find((o) => o.name === 'sqrt')!;

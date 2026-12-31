@@ -40,9 +40,9 @@ VM (src/vm.c)               operand stack + call frames; run() dispatches;
 
 ## Module system
 
-- `use Name.` imports a standard-library module (embedded from `lib/*.por`
+- `use Name.` imports a standard-library module (embedded from `lib/*.pooria`
   into `src/stdlib_gen.c` at build time by `tools/embed.py`).
-- `use "path".` imports a file relative to the importing file (`.por`
+- `use "path".` imports a file relative to the importing file (`.pooria`
   appended when missing). Quoted imports from inside an installed package
   (`.pooria/packages/<name>/<version>/`) may not escape that directory
   (audit F-9); project files keep free relative traversal.

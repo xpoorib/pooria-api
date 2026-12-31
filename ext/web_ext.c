@@ -13,7 +13,7 @@
  *   chunked transfer-encoding, and read-to-close bodies; enforces header
  *   and body size limits; returns Map {status, status_text, headers,
  *   body, url}. Redirects are NOT followed automatically: Web.get follows
- *   them in POORIA (lib/Web.por) with an explicit hop limit so the policy
+ *   them in POORIA (lib/Web.pooria) with an explicit hop limit so the policy
  *   is visible in library code.
  *
  * SERVER ENGINE (web_server_*)

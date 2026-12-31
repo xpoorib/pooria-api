@@ -15,10 +15,10 @@ the SQLite `Database` module (which is unchanged) — docs/POORIADB.md:
   reopen/rollback silently accepted duplicate keys).
 - native addon `ext/pooriadb_ext.c` (handle slot 22, shutdown closer,
   `db`/`fault` error kinds, rooted row conversion) registered as
-  `por_ext_pooriadb_register(POR_EXT_ABI)`; `lib/PooriaDB.por` exposes
+  `por_ext_pooriadb_register(POR_EXT_ABI)`; `lib/PooriaDB.pooria` exposes
   `open/close/execute/query` (+ `begin/commit/rollback`, `version`)
   with positional `?` parameters.
-- tests `tests/pooriadb_test.por` (create/insert/read, injection as
+- tests `tests/pooriadb_test.pooria` (create/insert/read, injection as
   data, multi-statement, commit/rollback/abort, bulk rows, BUSY,
   reopen + primary-key regression, stale handles; auto GC-stress pass)
   and guards `tests/pooriadb.sh` (no sqlite in the engine, doctor,
@@ -31,15 +31,15 @@ the SQLite `Database` module (which is unchanged) — docs/POORIADB.md:
 ## Unreleased — POORIA Language API (2026-12-15)
 
 A REST API dedicated to the language, in `api/` (docs/API-SERVICE.md):
-POORIA client (`client.por`) → HTTP → SQLite, plus `por check` /
+POORIA client (`client.pooria`) → HTTP → SQLite, plus `por check` /
 `por run` / `por docs` jobs executed by the server.
 
-- `api/server.por` — App-framework service: health/version/modules,
+- `api/server.pooria` — App-framework service: health/version/modules,
   program CRUD, run with per-job timeout + history, `POST /api/check`;
-  `{ok,data}` / `{ok,error}` envelopes (`api/envelope.por`), migrations,
+  `{ok,data}` / `{ok,error}` envelopes (`api/envelope.pooria`), migrations,
   validation, cascade delete.
-- `api/client.por` — the language → API connection (Web client).
-- `api/demo.por` — scripted tour with a golden transcript.
+- `api/client.pooria` — the language → API connection (Web client).
+- `api/demo.pooria` — scripted tour with a golden transcript.
 - `tests/api.sh` — 41 checks (protocol over real sockets, restart
   persistence, 501 disabled-exec path); wired into `make test` and
   `make test-asan`.
@@ -71,7 +71,7 @@ Register: `docs/REPAIR-2026-12-15.md`.
   hard error instead of silent drop / overflow.
 - **Build**: warnings visible only under `-O1`/ASan/UBSan cleared (null
   format strings, `sprintf` → `snprintf`, truncation check in tests).
-- **VS Code**: regenerated `stdlib.json` + bundled `lib/*.por` for all 15
+- **VS Code**: regenerated `stdlib.json` + bundled `lib/*.pooria` for all 15
   modules (ecosystem modules were missing); `assert` added to the
   prelude (8 names, spec §7.1) and the prelude grammar rule.
 
@@ -146,24 +146,24 @@ modules) or `src/sdk.c` (SDK commands).
   Vendored: SQLite 3.55.0 (`vendor/sqlite`, Public Domain) and Mbed TLS
   3.6.2 (`vendor/mbedtls`, Apache-2.0) with `ext/mbedtls_cfg/`.
 
-### Standard library (`lib/*.por`, embedded)
+### Standard library (`lib/*.pooria`, embedded)
 
 New modules (all written in POORIA and compile-checked with `por check`):
 
-- `Crypto.por` — hashing, HMAC, password hashing, AEAD seal/open, tokens,
+- `Crypto.pooria` — hashing, HMAC, password hashing, AEAD seal/open, tokens,
   base64/hex, signatures.
-- `JSON.por` — encode/decode, `decode_or`, `is_valid`, URL/form codecs.
-- `Database.por` — connections, exec/query, prepared statements,
+- `JSON.pooria` — encode/decode, `decode_or`, `is_valid`, URL/form codecs.
+- `Database.pooria` — connections, exec/query, prepared statements,
   transactions, migrations, introspection.
-- `Network.por` — TCP/UDP/DNS/TLS wrappers with typed result records.
-- `Web.por` — client helpers, router with `:param` and `*` splat,
+- `Network.pooria` — TCP/UDP/DNS/TLS wrappers with typed result records.
+- `Web.pooria` — client helpers, router with `:param` and `*` splat,
   middleware chain, CORS/security/bearer middleware, cookie helpers
   (`cookie(req, name, default)`), response builders, server loop helpers.
-- `System.por` — env, args, host info, child processes.
-- `Async.por` — spawn/await/channels/timers/all/first_done/stats.
-- `UI.por` — widget constructors, value get/set, focus, modals,
+- `System.pooria` — env, args, host info, child processes.
+- `Async.pooria` — spawn/await/channels/timers/all/first_done/stats.
+- `UI.pooria` — widget constructors, value get/set, focus, modals,
   snapshot/render_to, event pumping and input editing.
-- `App.por` — **application framework**: config, app lifecycle, controllers
+- `App.pooria` — **application framework**: config, app lifecycle, controllers
   and contexts, middleware (json errors, security headers, request id,
   logging, rate limiting, sessions, bearer auth), validation rules,
   sessions with HMAC-signed cookies, password/token auth, ORM model
@@ -196,14 +196,14 @@ New modules (all written in POORIA and compile-checked with `por check`):
   post-processing (`Web.run_chain` catches at the chain end).
 - `ext/db_ext.c`: use-after-free in `Database.migrate` duplicate-version
   error path (`items[i].version` read after `free(items)`).
-- `lib/Web.por`: `as_response` now emits JSON for `List` handler results
+- `lib/Web.pooria`: `as_response` now emits JSON for `List` handler results
   (previously `to_text`).
-- `lib/Database.por`, `lib/Network.por`: fixed to pass `por check`
+- `lib/Database.pooria`, `lib/Network.pooria`: fixed to pass `por check`
   (typed indexing casts, `db_exec` 3-arg calls, `set ... to ...`).
 - `src/pkgman.c`: `por init` template now uses `#` comments (valid POORIA).
-- `lib/Crypto.por`, `lib/Web.por`, `lib/App.por`: line-length/whitespace
+- `lib/Crypto.pooria`, `lib/Web.pooria`, `lib/App.pooria`: line-length/whitespace
   cleanup so `por lint` passes on `lib/` and `src/`.
-- `lib/Async.por`: `first_done` spun forever when called from the main
+- `lib/Async.pooria`: `first_done` spun forever when called from the main
   state (it relied on `yield_now`, which is a no-op outside a task, so
   sleeping tasks never progressed); it now pumps the scheduler with
   `step()` and returns -1 when all remaining tasks are deadlocked.
@@ -223,15 +223,15 @@ New modules (all written in POORIA and compile-checked with `por check`):
   UI, System, App framework end-to-end, `por doctor`, `por docs`,
   `por lint`, `por db` CLI, `por serve`, `por init`+`por dev`, and the
   `por test tests` run of the POORIA-level suites below.
-- Native POORIA test suites (`por test tests`): `tests/crypto_test.por`,
-  `tests/database_test.por` (incl. rollback, constraint errors,
-  migrations), `tests/framework_test.por` (validation rules, tokens,
+- Native POORIA test suites (`por test tests`): `tests/crypto_test.pooria`,
+  `tests/database_test.pooria` (incl. rollback, constraint errors,
+  migrations), `tests/framework_test.pooria` (validation rules, tokens,
   signed session cookies, middleware end-to-end via `App.app_handle`,
-  ORM model helpers, identifier validation), `tests/system_async_test.por`
+  ORM model helpers, identifier validation), `tests/system_async_test.pooria`
   (System exec/env, Async channels/timers/cancellation/first_done,
   JSON/Web routing/matching/cookies).
 - Existing suites: unit 496, pkg 149, integration 49, package 69,
-  examples 12 (`examples/framework_api.por` added), fuzz-smoke 7
+  examples 12 (`examples/framework_api.pooria` added), fuzz-smoke 7
   targets — all green before and after.
 - `make test-asan` covers the new extension code under ASan/UBSan with
   leak detection.

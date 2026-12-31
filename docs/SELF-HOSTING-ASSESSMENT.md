@@ -19,9 +19,9 @@ claimed until it is demonstrated").
 | Process & filesystem | ✅ | `System.exec/exec_opts/spawn/wait/shell`, `Files.read/write/append/exists/remove/mkdir/is_file/is_dir/list/read_lines`, `ext/fs_ext.c` (`fs_stat`, `fs_size`, `fs_copy`, `fs_move`, `path_*`, temp dirs) |
 | Binary-safe file I/O | ✅ (round-trip verified) | writing `Crypto.bytes_raw(8)` via `Files.write_file` and reading it back yields 8 identical bytes; `len()` counts code points, raw bytes pass through unchanged |
 | Deterministic output & formatting | ✅ | `print`, `to_text`, canonical container formatting (depth-limited at 64) |
-| Bytecode access / serialization | ⚠️ no POORIA-level API | `.por` → bytecode is only exposed as the `por build` CLI / C API; there is no stdlib function to emit or inspect `.pbc` records from POORIA code |
+| Bytecode access / serialization | ⚠️ no POORIA-level API | `.pooria` → bytecode is only exposed as the `por build` CLI / C API; there is no stdlib function to emit or inspect `.pbc` records from POORIA code |
 | Bit-level integer ops | ⚠️ missing | no `&`, `|`, `^`, `<<`, `>>` on `Int`; a lexer/parser/bytecode writer can be written with `/`/`%` and lookups, but checksum/CRC/bit-packing code would be awkward and slow |
-| Compile-time speed for a bootstrap | ⚠️ unknown | benchmark baseline (2026-12-15, same host, median of 7): compile a 2000-function file **82 ms**; `fib.por` 27 ms; `map.por` 140 ms; `gc.por` 314 ms; `loop.por` 607 ms (`bench/run.sh`) — a POORIA compiler running on this VM would be orders of magnitude slower than the C11 one for the same work |
+| Compile-time speed for a bootstrap | ⚠️ unknown | benchmark baseline (2026-12-15, same host, median of 7): compile a 2000-function file **82 ms**; `fib.pooria` 27 ms; `map.pooria` 140 ms; `gc.pooria` 314 ms; `loop.pooria` 607 ms (`bench/run.sh`) — a POORIA compiler running on this VM would be orders of magnitude slower than the C11 one for the same work |
 | Language stability freeze | ❌ not frozen | spec still evolving (v0.1); a self-hosted compiler must target a frozen spec |
 
 ## Honest blockers (ordered)
@@ -47,7 +47,7 @@ claimed until it is demonstrated").
 - **Stage 2 (readiness):** add bitwise ops, enums or a documented
   tag-encoding convention, and a POORIA-visible bytecode reader/writer
   module; publish VM performance numbers for compile-shaped workloads.
-- **Stage 3 (front end):** `bootstrap/lexer.por` + `bootstrap/parser.por`
+- **Stage 3 (front end):** `bootstrap/lexer.pooria` + `bootstrap/parser.pooria`
   producing token/AST dumps byte-identical to the C front end on the
   whole corpus (`tests/` + `examples/` + `lib/`).
 - **Stage 4 (middle/back end):** sema/IR/codegen/`.pbc` writer in POORIA;
@@ -61,7 +61,7 @@ claimed until it is demonstrated").
 ## What is explicitly **not** claimed
 
 - No part of this repository is self-hosted today.
-- The ecosystem modules (`lib/App.por`, `Web.por`, …) are POORIA code,
+- The ecosystem modules (`lib/App.pooria`, `Web.pooria`, …) are POORIA code,
   not a compiler; they do not move any stage forward by themselves.
 - The benchmark numbers above are single-host, single-run medians from
   `bench/run.sh` and are not cross-language or cross-machine claims.

@@ -8,13 +8,13 @@ failure, `2` on usage errors unless noted.
 
 | Command | Description |
 |---|---|
-| `por run <file.por>` | Compile and execute a program. Arguments after the path become `System.args()`. |
+| `por run <file.pooria>` | Compile and execute a program. Arguments after the path become `System.args()`. Legacy `.por` source files are also accepted. |
 | `por run <file.pbc>` | Execute verified bytecode. |
-| `por build <file.por> [-o out.pbc]` | Compile to `.pbc` (verifies on load). |
-| `por check <file.por>` | Parse, type-check and verify without running. |
-| `por test [paths...]` | Run `*_test.por` programs found under each path (default `.`). Flags: `-v`, `--json`. |
-| `por fmt [--check] <path>` | Format source in place; comments preserved. `--check` lists unformatted files (exit 1). |
-| `por dis <file>` | Disassemble `.por` or `.pbc`. |
+| `por build <file.pooria> [-o out.pbc]` | Compile to `.pbc` (verifies on load). Legacy `.por` input names produce the corresponding `.pbc` name. |
+| `por check <file.pooria>` | Parse, type-check and verify without running. Legacy `.por` source files are also accepted. |
+| `por test [paths...]` | Run `*_test.pooria` and legacy `*_test.por` programs found under each path (default `.`). Flags: `-v`, `--json`. |
+| `por fmt [--check] <path>` | Format source in place; comments preserved. Directory discovery includes `.pooria` and legacy `.por`; `--check` lists unformatted files (exit 1). |
+| `por dis <file>` | Disassemble `.pooria`, legacy `.por`, or `.pbc`. |
 | `por repl` | Interactive REPL (declarations persist). |
 | `por version` | Print the version. |
 
@@ -49,7 +49,7 @@ por dev [entry] [--watch] [-- args...]
 
 Compiles and runs the project entry point. Entry resolution order:
 explicit `entry` argument → the `main` field of `pooria.json` → `src/main.pooria`
-→ `src/main.por` → `main.por` → `main.pooria`. Arguments after `--` are
+→ `src/main.por` → `main.pooria` → `main.por`. Arguments after `--` are
 passed to the program (`System.args()`). `--watch` polls the entry file's
 mtime once per second and re-runs on change (Ctrl-C to stop).
 
@@ -83,7 +83,8 @@ por docs [paths...] [-o DIR] [--json]
 
 Extracts documentation from `#` comment lines directly above top-level
 `function` / `type` declarations (natives are included only when they
-carry a doc comment). With no paths it scans `lib/*.por` and `src/*.por`.
+carry a doc comment). With no paths it scans `.pooria` and legacy `.por`
+files under `lib/` and `src/`.
 Output:
 
 - Markdown by default: one `# Module` section per file with a fenced
@@ -141,7 +142,7 @@ Uses the embedded SQLite backend through the same backend vtable as the
 por lint [paths...]
 ```
 
-Static style checks over `.por`/`.pooria` files (default: recursive scan
+Static style checks over `.pooria` and legacy `.por` files (default: recursive scan
 of `lib/` and `src/`): trailing whitespace, tab characters, lines over
 120 characters. Prints `<file>:<line>: warning: ...` and exits 1 when any
 issue is found; `no issues found` (exit 0) when clean. This is a style

@@ -28,11 +28,11 @@ application framework, SDK commands).
 |---|---|---|
 | language unit | **496 / 0 failures** | `make test` → `./tests/unit` |
 | package unit | **195 / 0 failures** | `./tests/pkg` |
-| integration | **50 / 50** | `bash tests/integration.sh` |
+| integration | **52 / 52** | `bash tests/integration.sh` |
 | package-manager E2E | **69 / 69** | `bash tests/package.sh` |
 | examples gate | **12 / 12** | `bash tests/examples.sh` |
 | ecosystem stdlib/framework/SDK | **36 / 36** | `bash tests/stdlib.sh` |
-| language API (api/) | **41 / 41** | `bash tests/api.sh` |
+| language API (api/) | **129 / 129** | `bash tests/api.sh` |
 | native `por test` suites | **5 files / 0 failed** | `por test tests` (crypto, database, framework, pooriadb, system_async) |
 | PooriaDB guards | **passed** (engine SQLite-free, backend registered, suite green) | `bash tests/pooriadb.sh` |
 | fuzz smoke | **8 targets × 3000 iters** (default seed) | `make fuzz-smoke` (in `make test`, POSIX) |
@@ -65,18 +65,18 @@ under `POR_GC_STRESS=1` inside `tests/stdlib.sh`).
 | bytecode verifier | **tested** | structural + jump + stack dataflow; 3 new rules (capture count, init upvalues, frame bounds); negative `.pbc` battery + fuzz `pbc` target |
 | VM execution | **tested** | overflow/div-zero/bounds/stack faults graceful; cycle-safe printing (depth 64) |
 | garbage collector | **tested** | **fixed 2026-12-14**: previously never freed (G-1); now iterative mark + exact accounting; long-run probe 30M allocs under 400 MB passes |
-| stdlib core (Math/Strings/Collections/IO/Files/Time) | **tested** | spec §12 tests; `lib/*.por` |
-| ecosystem stdlib (Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI) | **tested** | `lib/*.por` + `ext/*.c`; 36 ecosystem checks + 5 `por test` suites; docs/STDLIB.md, docs/POORIADB.md |
+| stdlib core (Math/Strings/Collections/IO/Files/Time) | **tested** | spec §12 tests; `lib/*.pooria` |
+| ecosystem stdlib (Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI) | **tested** | `lib/*.pooria` + `ext/*.c`; 36 ecosystem checks + 5 `por test` suites; docs/STDLIB.md, docs/POORIADB.md |
 | PooriaDB engine (`vendor/pooriadb` + `ext/pooriadb_ext.c`) | **tested** | vendored engine (pinned `d0640e6`, one local schema.c fix), handle slot 22 + shutdown closer, `fault`/`db` kinds, BUSY/reopen/rollback/pk regressions; ASan clean; CI `pooriadb-opt-out` job |
 | native extension layer (`ext/pooria.h`) | **tested** | handle table, GC rooting, arg validation, error throwing, suspension hook; ASan/UBSan clean |
-| app framework (`lib/App.por`) | **tested** | router/controllers/middleware/validation/sessions/auth/ORM/migrations; docs/FRAMEWORK.md; **library-level, not a compiler dependency** |
+| app framework (`lib/App.pooria`) | **tested** | router/controllers/middleware/validation/sessions/auth/ORM/migrations; docs/FRAMEWORK.md; **library-level, not a compiler dependency** |
 | SQLite backend (`vendor/sqlite` 3.55.0) | **tested** | prepared statements, transactions, migrations, introspection |
 | Mbed TLS backend (`vendor/mbedtls` 3.6.2) | **tested** | hashes/HMAC/PBKDF2/AES-GCM/ChaCha20/CSPRNG/tokens; TLS client verify on by default |
 | async runtime | **tested** | cooperative tasks/channels/timers, cancellation; **not parallel threads** (documented) |
 | UI toolkit | **partial** | full widget tree + terminal renderer; **no windowed/graphical backend** |
 | package manager | **mostly complete** | manifest/semver/lockfile/SHA-256/offline/local+remote registries; 195+69 tests; remote-registry policy = approval-gated |
 | `por` CLI: run/check/build/dis/repl/version/help/pkg | **tested** | integration + package suites |
-| `por test` | **tested** | recursive `*_test.por` discovery, per-file pass/fail with stage + timing, `--json`, `--verbose`; exit 0/1/2; integration suite |
+| `por test` | **tested** | recursive `*_test.pooria` and legacy `*_test.por` discovery, per-file pass/fail with stage + timing, `--json`, `--verbose`; exit 0/1/2; integration suite |
 | `por fmt` | **tested** | AST printer, `#`-comments preserved, idempotent (`--check` = exit 1), syntax errors refuse (exit 2, file untouched); unit + integration suites |
 | `por lint` | **tested** | style checks over `lib/` + `src/`; clean on the repo |
 | `por doc/docs` | **tested** | doc-comment extraction to Markdown/JSON |

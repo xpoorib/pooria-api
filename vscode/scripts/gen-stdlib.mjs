@@ -1,5 +1,5 @@
 /**
- * Generates src/shared/stdlib.json (and bundled lib/*.por copies) from the
+ * Generates src/shared/stdlib.json (and bundled lib/*.pooria copies) from the
  * reference standard library in ../../lib using the shared analyzer.
  *
  * Run: node scripts/gen-stdlib.mjs   (after `tsc -p tsconfig.shared.json`)
@@ -18,11 +18,11 @@ const libDir = path.join(repoRoot, 'lib');
 
 const { analyze } = require(path.join(extRoot, 'out/shared/analyzer.js'));
 
-const files = fs.readdirSync(libDir).filter((f) => f.endsWith('.por')).sort();
+const files = fs.readdirSync(libDir).filter((f) => f.endsWith('.pooria')).sort();
 const modules = [];
 
 for (const f of files) {
-  const name = f.replace(/\.por$/, '');
+  const name = f.replace(/\.pooria$/, '');
   const text = fs.readFileSync(path.join(libDir, f), 'utf8');
   const a = analyze(`stdlib:${name}`, text);
   // module header comment: first run of # lines at the top of the file

@@ -8,7 +8,7 @@ the `por` binary in this repository.
 
 Requirements: a C11 compiler (`gcc` — Clang also builds the compiler),
 `make`, `python3` (only to regenerate the embedded standard library when
-`lib/*.por` changes). The vendored SQLite and Mbed TLS sources are
+`lib/*.pooria` changes). The vendored SQLite and Mbed TLS sources are
 included, so there are no external library dependencies.
 
 ```sh
@@ -29,7 +29,7 @@ print("Hello, POORIA!").
 ```
 
 ```sh
-./por run hello.por
+./por run hello.pooria
 # Hello, POORIA!
 ```
 
@@ -126,7 +126,7 @@ cd my-app
 ../por check src/main.pooria
 ```
 
-Add a test file `src/math_test.por`:
+Add a test file `src/math_test.pooria`:
 
 ```pooria
 use Collections.
@@ -140,7 +140,7 @@ assert(len([1, 2, 3]) == 3, "list length").
 ```
 
 ```sh
-../por test .             # PASS  src/math_test.por
+../por test .             # PASS  src/math_test.pooria
 ```
 
 `por test` exits `0` when every test file passes, `1` on a failing test and
@@ -202,7 +202,7 @@ is unreachable, `por add` reports the network error and changes nothing.
 ## 10. Bytecode
 
 ```sh
-./por build hello.por -o hello.pbc     # compile to verified bytecode
+./por build hello.pooria -o hello.pbc     # compile to verified bytecode
 ./por run hello.pbc                    # execute (re-verified on load)
 ./por dis hello.pbc                    # disassemble
 ```
@@ -222,7 +222,7 @@ version (`POR_PBC_VERSION`).
 | `value of type Nil is not callable` | a top-level function is called before its declaration line has run; declarations are hoisted for *resolution* (spec §5.7) but the closure exists only once execution reaches it. Move the call below the function. |
 | `por: cannot read 'x'` | unknown command or missing file — run `por help`. |
 | `not available in this release` (exit 2) | honest stubs: `por lsp`, `por dbg`, `por pkg`. |
-| `make` warns about `python3` | install Python 3 (only used to re-embed `lib/*.por`). |
+| `make` warns about `python3` | install Python 3 (only used to re-embed `lib/*.pooria`). |
 
 ## 12. Where to go next
 

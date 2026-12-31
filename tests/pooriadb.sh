@@ -28,11 +28,11 @@ fi
 # 3) the dedicated module suite passes (create/insert/read, rollback,
 #    reopen + primary-key regression, stale handles, GC stress comes
 #    from tests/stdlib.sh's POR_GC_STRESS=1 pass)
-if out=$(./por test tests/pooriadb_test.por 2>&1); then
-  echo "ok: tests/pooriadb_test.por passed"
+if out=$(./por test tests/pooriadb_test.pooria 2>&1); then
+  echo "ok: tests/pooriadb_test.pooria passed"
   echo "$out" | tail -1
 else
-  echo "FAIL: tests/pooriadb_test.por failed:"
+  echo "FAIL: tests/pooriadb_test.pooria failed:"
   echo "$out"
   fail=1
 fi

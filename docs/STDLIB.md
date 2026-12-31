@@ -1,6 +1,6 @@
 # POORIA standard library — API reference
 
-Every module is ordinary POORIA source in `lib/*.por`, embedded into the
+Every module is ordinary POORIA source in `lib/*.pooria`, embedded into the
 `por` binary at build time by `tools/embed.py`. Import with `use Name.`.
 Functions are called as `Name.function(...)` after a `use`.
 
@@ -234,7 +234,7 @@ shell).
 
 | Function | Description |
 |---|---|
-| `args() as List` / `program_name() as Text` | Arguments passed after the script path (`por run f.por a b` → `a`, `b`). |
+| `args() as List` / `program_name() as Text` | Arguments passed after the script path (`por run f.pooria a b` → `a`, `b`). |
 | `env(name) as Any` / `env_or(name, default) as Text` | `nil` when unset, or the value / default. |
 | `has_env(name) as Bool` | Set and non-empty. |
 | `set_env(name, value)` / `unset_env(name)` | Process environment. |

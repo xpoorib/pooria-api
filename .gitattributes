@@ -2,7 +2,7 @@
 # (autocrlf would otherwise produce CRLF shell scripts and Makefiles
 # that MSYS2 cannot run).
 *.sh    text eol=lf
-*.por   text eol=lf
+*.pooria   text eol=lf
 Makefile text eol=lf
 *.yml   text eol=lf
 *.py    text eol=lf

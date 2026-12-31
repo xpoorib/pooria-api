@@ -87,7 +87,7 @@ wait_or_kill() {
 }
 
 # --- Async -----------------------------------------------------------------
-cat > "$TMP/async.por" <<'EOF'
+cat > "$TMP/async.pooria" <<'EOF'
 use Async.
 function w0() as Int
   Async.sleep(5).
@@ -112,11 +112,11 @@ print(st.failed).
 let xs be Async.all([w0, w1]).
 print(xs).
 EOF
-check "async spawn/await/channel" 0 "$(printf '52\nping\ntrue\n0\n[42, 10]')" $POR run "$TMP/async.por"
+check "async spawn/await/channel" 0 "$(printf '52\nping\ntrue\n0\n[42, 10]')" $POR run "$TMP/async.pooria"
 
 
 # --- Crypto ----------------------------------------------------------------
-cat > "$TMP/crypto.por" <<'EOF'
+cat > "$TMP/crypto.pooria" <<'EOF'
 use Crypto.
 print(Crypto.sha256("abc")).
 print(len(Crypto.hmac_sha256("key", "data"))).
@@ -132,10 +132,10 @@ print(Crypto.aes_decrypt(key, nonce, to_text(sealed["ciphertext"]), to_text(seal
 print(len(Crypto.token(16)) >= 22).
 print(len(Crypto.base64_decode(Crypto.base64_encode("roundtrip"))) > 0).
 EOF
-check "crypto hashes/pbkdf2/aead/token" 0 "$(printf 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n64\ntrue\nfalse\ntrue\nfalse\nhello world\ntrue\ntrue')" $POR run "$TMP/crypto.por"
+check "crypto hashes/pbkdf2/aead/token" 0 "$(printf 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n64\ntrue\nfalse\ntrue\nfalse\nhello world\ntrue\ntrue')" $POR run "$TMP/crypto.pooria"
 
 # --- JSON ------------------------------------------------------------------
-cat > "$TMP/json.por" <<'EOF'
+cat > "$TMP/json.pooria" <<'EOF'
 use JSON.
 let v be JSON.decode("[1, 2, true, null]").
 print(JSON.encode(v)).
@@ -144,10 +144,10 @@ print(JSON.decode_or("{bad", "fallback")).
 print(JSON.encode({"a": "x", "b": 7})).
 print(JSON.is_valid("{\"a\": 1}")).
 EOF
-check "json module" 0 "$(printf '[1,2,true,null]\nfalse\nfallback\n{"a":"x","b":7}\ntrue')" $POR run "$TMP/json.por"
+check "json module" 0 "$(printf '[1,2,true,null]\nfalse\nfallback\n{"a":"x","b":7}\ntrue')" $POR run "$TMP/json.pooria"
 
 # --- Database --------------------------------------------------------------
-cat > "$TMP/db.por" <<'EOF'
+cat > "$TMP/db.pooria" <<'EOF'
 use Database.
 let c be Database.open(":memory:").
 Database.exec_simple(c, "CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, age INTEGER)").
@@ -170,10 +170,10 @@ print(o2.applied).
 print(Database.table_exists(c, "users")).
 Database.close(c).
 EOF
-check "database module" 0 "$(printf '1\nbob\n2\n1\n1\n0\ntrue')" $POR run "$TMP/db.por"
+check "database module" 0 "$(printf '1\nbob\n2\n1\n1\n0\ntrue')" $POR run "$TMP/db.pooria"
 
 # --- Network (TCP loopback, two processes) -----------------------------------
-cat > "$TMP/netserv.por" <<'EOF'
+cat > "$TMP/netserv.pooria" <<'EOF'
 use Network.
 let l be Network.tcp_listen("127.0.0.1", 19321).
 # Loop: readiness probes (connect+close, no data) are accepted and skipped.
@@ -195,7 +195,7 @@ while not done do
 end
 Network.close(l).
 EOF
-cat > "$TMP/netcli.por" <<'EOF'
+cat > "$TMP/netcli.pooria" <<'EOF'
 use Network.
 let c be Network.tcp_connect("127.0.0.1", 19321).
 Network.send(c, "ping").
@@ -203,10 +203,10 @@ let r be Network.recv(c, 64, 2000).
 print(to_text(r.data)).
 Network.close(c).
 EOF
-$POR run "$TMP/netserv.por" > "$TMP/netserv.log" 2>&1 &
+$POR run "$TMP/netserv.pooria" > "$TMP/netserv.log" 2>&1 &
 NSPID=$!
 wait_port 19321 150
-netout=$($POR run "$TMP/netcli.por" 2>&1); netst=$?
+netout=$($POR run "$TMP/netcli.pooria" 2>&1); netst=$?
 wait_or_kill $NSPID 50
 servout=$(cat "$TMP/netserv.log")
 if [ "$netst" = 0 ] && [ "$netout" = "pong" ] && [ "$servout" = "ping" ]; then
@@ -216,7 +216,7 @@ else
 fi
 
 # --- Web client/server over loopback (server process + client process) ------
-cat > "$TMP/webserver.por" <<'EOF'
+cat > "$TMP/webserver.pooria" <<'EOF'
 use Web.
 let app be Web.router().
 Web.add_middleware(app, Web.cors("*")).
@@ -239,7 +239,7 @@ set opts.request_log to false.
 let n be Web.listen_opts(app, "127.0.0.1", 19322, opts, 4).
 print("served " + to_text(n)).
 EOF
-cat > "$TMP/webclient.por" <<'EOF'
+cat > "$TMP/webclient.pooria" <<'EOF'
 use Web.
 use JSON.
 let g1 be Web.get("http://127.0.0.1:19322/hello/world").
@@ -253,10 +253,10 @@ let g3 be Web.get("http://127.0.0.1:19322/boom").
 print(g3.status).
 print(Web.header_value(g3.headers, "X-Frame-Options")).
 EOF
-$POR run "$TMP/webserver.por" > "$TMP/webserver.log" 2>&1 &
+$POR run "$TMP/webserver.pooria" > "$TMP/webserver.log" 2>&1 &
 WPID=$!
 wait_port 19322 150
-out=$($POR run "$TMP/webclient.por" 2>&1); st=$?
+out=$($POR run "$TMP/webclient.pooria" 2>&1); st=$?
 wait_or_kill $WPID 100
 if [ "$st" != 0 ]; then
   echo "FAIL web client: status $st"; echo "$out" | head -8; fail=$((fail+1))
@@ -271,7 +271,7 @@ if grep -q "served 4" "$TMP/webserver.log"; then pass=$((pass+1)); else
 
 
 # --- UI --------------------------------------------------------------------
-cat > "$TMP/ui.por" <<'EOF'
+cat > "$TMP/ui.pooria" <<'EOF'
 use UI.
 let ui be UI.create("t").
 let panel be UI.box(ui, 0, {"border": true, "pad": 1, "id": "main"}).
@@ -295,10 +295,10 @@ let rendered be UI.render_to(ui, "/tmp/pooria_ui_render.txt").
 print(len(rendered) > 0).
 UI.close(ui).
 EOF
-check "ui toolkit core" 0 "$(printf 'ada\ntrue\ntrue\nText\n0\n1\n0\ntrue')" $POR run "$TMP/ui.por"
+check "ui toolkit core" 0 "$(printf 'ada\ntrue\ntrue\nText\n0\n1\n0\ntrue')" $POR run "$TMP/ui.pooria"
 
 # --- System ----------------------------------------------------------------
-cat > "$TMP/sys.por" <<'EOF'
+cat > "$TMP/sys.pooria" <<'EOF'
 use System.
 let r be System.exec(["echo", "hi"]).
 print(r.code).
@@ -308,7 +308,7 @@ System.set_env("POORIA_TEST_ENV", "42").
 print(System.env_or("POORIA_TEST_ENV", "none")).
 print(System.env_or("POORIA_MISSING_ENV", "none")).
 EOF
-out=$($POR run "$TMP/sys.por" 2>&1); st=$?
+out=$($POR run "$TMP/sys.pooria" 2>&1); st=$?
 if [ "$st" = 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 0 ] &&
    printf '%s\n' "$out" | sed -n 2p | grep -Eq '^(linux|macos|windows|bsd|posix)$' &&
    [ "$(printf '%s\n' "$out" | sed -n 3p)" = true ] &&
@@ -320,7 +320,7 @@ else
 fi
 
 # --- App framework -----------------------------------------------------------
-cat > "$TMP/framework.por" <<'EOF'
+cat > "$TMP/framework.pooria" <<'EOF'
 use App.
 use Web.
 use Strings.
@@ -399,7 +399,7 @@ App.session_destroy(app.sessions, sid).
 print(App.bool_text(type_of(App.session_lookup(app.sessions, sid)) == "Nil")).
 App.app_close(app).
 EOF
-out=$($POR run "$TMP/framework.por" 2>&1); st=$?
+out=$($POR run "$TMP/framework.pooria" 2>&1); st=$?
 if [ "$st" != 0 ]; then
   echo "FAIL app framework: status $st"; echo "$out" | head -8; fail=$((fail+1))
 else
@@ -414,18 +414,18 @@ contains "sdk doctor" 0 "all checks passed" $POR doctor
 contains "sdk doctor compiler" 0 "pooria" $POR doctor
 
 # --- SDK: docs -------------------------------------------------------------
-$POR docs lib/Web.por -o "$TMP/docs" >/dev/null 2>&1
+$POR docs lib/Web.pooria -o "$TMP/docs" >/dev/null 2>&1
 if [ -f "$TMP/docs/Web.md" ] && grep -q '### `router`' "$TMP/docs/Web.md"; then
   pass=$((pass+1))
 else
   echo "FAIL sdk docs: missing $TMP/docs/Web.md or router entry"; fail=$((fail+1))
 fi
-contains "sdk docs json" 0 '"module": "Crypto"' $POR docs lib/Crypto.por --json
+contains "sdk docs json" 0 '"module": "Crypto"' $POR docs lib/Crypto.pooria --json
 
 # --- SDK: lint -------------------------------------------------------------
-printf 'let x be 1.   \n' > "$TMP/badstyle.por"
-contains "sdk lint finds trailing whitespace" 1 "trailing whitespace" $POR lint "$TMP/badstyle.por"
-check "sdk lint clean file" 0 "lint: no issues found" $POR lint lib/Async.por
+printf 'let x be 1.   \n' > "$TMP/badstyle.pooria"
+contains "sdk lint finds trailing whitespace" 1 "trailing whitespace" $POR lint "$TMP/badstyle.pooria"
+check "sdk lint clean file" 0 "lint: no issues found" $POR lint lib/Async.pooria
 
 # --- SDK: db CLI -----------------------------------------------------------
 check "sdk db create" 0 "created $TMP/cli.db" $POR db create "$TMP/cli.db"
@@ -476,7 +476,7 @@ contains "sdk check project entry" 0 "OK" bash -c "cd '$TMP/proj/app' && '$ROOTD
 check "sdk dev unknown option" 2 "" $POR dev --bogus
 check "sdk clean no artifacts" 0 "nothing to clean" bash -c "cd '$TMP/proj/app' && '$ROOTDIR/$POR' clean"
 
-# --- por test: ecosystem *_test.por suites -----------------------------------
+# --- por test: ecosystem *_test.pooria suites -----------------------------------
 out=$($POR test tests 2>&1)
 status=$?
 if [ "$status" = 0 ] && echo "$out" | grep -qE "[0-9]+ passed, 0 failed"; then
@@ -502,8 +502,8 @@ else
 fi
 
 # --- temp helper cleanup check ------------------------------------------------
-if grep -q "web_poll_local" lib/Web.por; then
-  echo "FAIL temp helper web_poll_local still in lib/Web.por"; fail=$((fail+1))
+if grep -q "web_poll_local" lib/Web.pooria; then
+  echo "FAIL temp helper web_poll_local still in lib/Web.pooria"; fail=$((fail+1))
 else
   pass=$((pass+1))
 fi

@@ -1,8 +1,12 @@
 # POORIA Language API
 
-A REST API dedicated to POORIA language work: POORIA programs talk to it
-over HTTP (`client.por`), it persists programs and runs in SQLite, and it
-runs `por check` / `por run` / `por docs` / `por fmt` jobs on demand.
+A REST API dedicated to the POORIA language: POORIA programs talk to it
+over HTTP (`client.pooria`), it persists to SQLite and runs `por check` /
+`por run` / `por docs` / `por fmt` jobs on demand. It exposes completion,
+hover, signature help, definition, references, rename, symbols, code
+actions, symbol search, and structured diagnostics; start at
+`GET /api/capabilities`. The intended consumer is
+[pooria-lsp](https://github.com/xpoorib/pooria-lsp).
 
 This repository is the **POORIA ecosystem distribution**, not a thin
 standalone client of `pooria-language`. The bundled compiler, runtime,
@@ -11,16 +15,16 @@ are used by the service and its tests. See
 [Repository responsibility and overlap](../docs/API-SERVICE.md#repository-responsibility-and-overlap)
 before removing or replacing any of those components.
 
-The service exposes an LSP-oriented surface. The six positional analysis
-endpoints use the compiler AST + semantic engine (contract `2.0`, additive
-over the legacy `api: "1"` contract); signature help, code actions, symbol
-search, and `use`-line completion remain structural and are identified as
-such by capabilities and documentation.
+The six positional analysis endpoints use the compiler AST + semantic
+engine (contract `2.0`, additive over the legacy `api: "1"` contract).
+Signature help, code actions, symbol search, and `use`-line completion
+remain structural and are identified as such by capabilities and
+documentation.
 
 ```sh
 # from the repository root
-POR_API_PORT=8787 POR_API_DB=/tmp/api.db por run api/server.por
-POR_API_BASE=http://127.0.0.1:8787 por run api/demo.por
+POR_API_PORT=8787 POR_API_DB=/tmp/api.db por run api/server.pooria
+POR_API_BASE=http://127.0.0.1:8787 por run api/demo.pooria
 ```
 
 Start with `GET /api/capabilities` for the machine-readable feature map,

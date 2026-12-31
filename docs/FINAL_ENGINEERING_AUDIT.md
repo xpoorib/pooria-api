@@ -56,7 +56,7 @@ source → lexer (327) → parser (816, error recovery ≤10 errors)
 | Bytecode + verifier | **implemented** | pbc round-trip + negative battery (bad magic/version/length/checksum/truncation) |
 | VM + runtime errors | **implemented** | overflow/div-zero/stack-limit/bounds faults verified (spec §9) |
 | GC | **implemented, repaired (PR #12)** | audit found the mark walk freed **nothing** (G-1: any root marked every object via the global `->next` chain) — fixed with iterative gray-stack marking + exact size accounting; 30M-alloc long-run probe + ASan green |
-| Stdlib (6 modules) | **implemented** | Math/Strings/Collections/IO/Files/Time embedded from `lib/*.por`; spec §12 edge semantics tested |
+| Stdlib (6 modules) | **implemented** | Math/Strings/Collections/IO/Files/Time embedded from `lib/*.pooria`; spec §12 edge semantics tested |
 | Modules/imports | **implemented** | qualified access, cycle detection, dependency-first init, quoted-path imports |
 | Package manager | **implemented** | 149 unit + 69 E2E checks; security doc; local+remote registry support |
 | CLI | **partial (honest)** | run/build/check/dis/repl/version + 10 pkg commands ✅; **all** of `fmt`/`lint`/`test`/`doc`/`clean`/`lsp`/`dbg` are verified exit-2 stubs (`lint`/`doc`/`clean` misleading fall-through fixed in PR #11); real implementations = Phase 5 |
@@ -145,17 +145,17 @@ source → lexer (327) → parser (816, error recovery ≤10 errors)
 Full status: `docs/GITHUB_LINGUIST_SUPPORT.md`. Summary:
 
 - **Grammar:** `vscode/syntaxes/pooria.tmLanguage.json` exists
-  (`source.poria`, 14 patterns + 14 repository rules, all 31 spec
+  (`source.pooria`, 14 patterns + 14 repository rules, all 31 spec
   keywords, comments/strings/numbers, 29 grammar tests). F-5 gap fixed.
-- **Extension conflict:** `.por` is **already registered to Portugol**
-  in upstream `languages.yml` (language_id 832391833). Shared
-  extensions are permitted but require ≥2 samples per language plus a
-  disambiguation heuristic.
+- **Extension conflict:** Portugol remains registered for **`.por`**
+  in upstream `languages.yml` (language_id 832391833). POORIA's migrated
+  sources use `.pooria`, so the former `.por` collision is removed.
 - **Hard blocker:** Linguist's published usage requirement is **≥2000
-  indexed `.por` files in the last year (excluding forks)** for
-  multi-occurrence extensions. POORIA currently has **26 `.por` files
-  in one repository** (plus its own forks, which are excluded by
-  policy). Upstream explicitly closes PRs for very new/hobby languages.
+  indexed files for the extension in the last year (excluding forks)**.
+  POORIA currently has **26 `.pooria` files in one repository** (plus its
+  own forks, which are excluded by policy). The former `.por` usage audit
+  must be rerun for `.pooria` before submission. Upstream explicitly
+  closes PRs for very new/hobby languages.
 - **Disposition:** contribution package prepared (entry draft, sample
   plan, grammar); **upstream PR deliberately NOT opened** — it would be
   closed per policy. No artificial usage will be manufactured. Track in

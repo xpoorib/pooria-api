@@ -8,7 +8,7 @@ vscode/node_modules/
 vscode/out/
 vscode/*.vsix
 tests/pkg
-bench/.target.por
+bench/.target.pooria
 
 # fuzzing
 fuzz/pfuzz

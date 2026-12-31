@@ -28,21 +28,24 @@ to_int to_num assert` (see `spec/POORIA.md` §7.1).
 
 ```sh
 make                    # builds ./por with gcc (vendored SQLite + Mbed TLS)
-./por run examples/fizzbuzz.por
+./por run examples/fizzbuzz.pooria
 ./por repl              # interactive REPL (declarations persist)
 ```
 
 ```sh
-por run   <file.por>    # compile and execute
+por run   <file.pooria>    # compile and execute
 por run   <file.pbc>    # execute verified bytecode
-por build <file.por>    # compile to a .pbc file (verifies on load)
-por check <file.por>    # parse + analyze + verify, don't run
-por test  [paths...]    # run *_test.por programs (see --help)
+por build <file.pooria>    # compile to a .pbc file (verifies on load)
+por check <file.pooria>    # parse + analyze + verify, don't run
+por test  [paths...]    # run *_test.pooria or *_test.por programs (see --help)
 por fmt   [--check] <p> # format source in place; comments preserved
-por dis   <file>        # disassemble .por or .pbc
+por dis   <file>        # disassemble .pooria, legacy .por, or .pbc
 por repl                 # REPL
 por version
 ```
+
+Source commands accept legacy `.por` files for compatibility; new files,
+projects, and examples use `.pooria`.
 
 ```sh
 por init my-app         # new project (pooria.json, src/main.pooria, lock)
@@ -69,7 +72,7 @@ por clean [--dist]         # remove build artifacts
 ## Ecosystem standard library
 
 On top of the core modules (`Math Strings Collections IO Files Time`), the
-binary ships these POORIA modules (`lib/*.por`, embedded at build time):
+binary ships these POORIA modules (`lib/*.pooria`, embedded at build time):
 
 ```pooria
 use Crypto.     # SHA-256/512, HMAC, PBKDF2, AES-GCM, ChaCha20, tokens  (Mbed TLS)
@@ -126,13 +129,13 @@ Reference: **[docs/STDLIB.md](docs/STDLIB.md)** (all modules),
 | `.pbc` file format | ✅ CRC32-protected, verified on load |
 | Custom VM | ✅ frames, cells/upvalues, try/unwind, overflow guards |
 | Runtime values + GC | ✅ tagged values, mark-sweep collector |
-| Standard library | ✅ Core/Math/Strings/Collections/IO/Files/Time + Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI/App (`lib/*.por`, embedded) — docs/STDLIB.md |
+| Standard library | ✅ Core/Math/Strings/Collections/IO/Files/Time + Crypto/JSON/Database/PooriaDB/Network/Web/System/Async/UI/App (`lib/*.pooria`, embedded) — docs/STDLIB.md |
 | Native extension layer | ✅ `ext/*.c`: filesystem, async scheduler, crypto (Mbed TLS 3.6.2), SQLite 3.55.0, PooriaDB 0.1.0 (standalone engine, vendored), TCP/UDP/DNS/TLS, HTTP client/server, terminal UI, processes (`ext/pooria.h` bridge) |
 | SDK commands | ✅ `por dev/serve/docs/doctor/db/lint/clean` (+ `add` alias) — docs/SDK.md |
 | CLI (`por`) + REPL | ✅ |
 | Package manager | ✅ `init/install/remove/update/list/search/info/verify/publish/validate`, lockfile, SHA-256 integrity, offline cache, local+remote registries |
 | POORIA Language API | ✅ REST service for language work — POORIA client → HTTP → SQLite, plus `por check`/`por run`/`por docs`/`por fmt` jobs and semantic analysis (`api/`) — docs/API-SERVICE.md |
-| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 129 API checks + 5 native `por test` suites + PooriaDB guards; 8-target fuzz smoke |
+| Automated tests | ✅ 496 language unit + 195 package unit checks; 52 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 129 API checks + 5 native `por test` suites + PooriaDB guards; 8-target fuzz smoke |
 | Platforms | ✅ Linux (Ubuntu) + Windows (MSYS2 UCRT64/MinGW-w64) — both green in CI on every push; macOS expected (POSIX paths) but untested; MSVC not supported |
 | VS Code extension | ✅ syntax grammar, diagnostics, completion, hover, go-to-definition/references, snippets — 89 tests, own CI job |
 | Standalone LSP (`por lsp`), debugger | ❌ not yet (see ROADMAP.md) |
@@ -146,13 +149,13 @@ recommended long-term separation without removing required components.
 
 ## Examples
 
-- `examples/fizzbuzz.por` — control flow
-- `examples/wordcount.por` — strings, maps, sorting
-- `examples/stats.por` — functions, lists, `Int → Num` widening
-- `api/demo.por` — scripted tour of the POORIA Language API (docs/API-SERVICE.md)
+- `examples/fizzbuzz.pooria` — control flow
+- `examples/wordcount.pooria` — strings, maps, sorting
+- `examples/stats.pooria` — functions, lists, `Int → Num` widening
+- `api/demo.pooria` — scripted tour of the POORIA Language API (docs/API-SERVICE.md)
 
 ```sh
-./por run examples/wordcount.por
+./por run examples/wordcount.pooria
 ```
 
 ## Testing
@@ -190,7 +193,7 @@ vendor/pooriadb/   PooriaDB 0.1.0 engine snapshot (see vendor/pooriadb/README.md
   manifest lockfile zip           manifest, lockfile, .ppkg archives
   http registry resolver          fetching, metadata, dependency resolution
   pkgman publish cmd_pkg          commands: init/install/…/publish/validate
-lib/*.por         standard library, embedded at build time via tools/embed.py
+lib/*.pooria         standard library, embedded at build time via tools/embed.py
 tests/            unit + integration suites
 examples/         runnable example programs
 docs/             architecture notes, roadmap

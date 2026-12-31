@@ -3,10 +3,10 @@
  *
  * Verified CLI syntax (spec §9 / src/cli.c):
  *   por version
- *   por check <file.por>
- *   por build <file.por> [-o out.pbc]
- *   por run <file.por> | <file.pbc>
- *   por dis <file.por> | <file.pbc>
+ *   por check <file.pooria>
+ *   por build <file.pooria> [-o out.pbc]
+ *   por run <file.pooria> | <file.pbc>
+ *   por dis <file.pooria> | <file.pbc>
  *
  * Security: processes are spawned with argument arrays (never a shell),
  * executable paths are validated, output is size-capped, timeouts and

@@ -1,7 +1,7 @@
 # POORIA ecosystem — security notes
 
 Scope: the native extension layer (`ext/*.c`), the ecosystem stdlib modules
-(`lib/*.por`) and the SDK commands (`src/sdk.c`). The language core's
+(`lib/*.pooria`) and the SDK commands (`src/sdk.c`). The language core's
 package-manager threat model lives in `docs/package-security.md`.
 
 This document records what the implementation actually does. Where a
@@ -64,7 +64,7 @@ TLS; the POORIA layer adds only a constant-time final comparison.
 
 ## HTTP server
 
-(`ext/web_ext.c`, `lib/Web.por`)
+(`ext/web_ext.c`, `lib/Web.pooria`)
 
 - Request line ≤ 8 KiB, headers ≤ 32 KiB, body ≤ 1 MiB default
   (configurable via `web_server_config`), 256 connections, header timeout
@@ -174,7 +174,7 @@ TLS; the POORIA layer adds only a constant-time final comparison.
 - No CSRF token generator is built in (SameSite=Lax default, or custom
   middleware).
 - No request-body streaming for large uploads (bounded in memory).
-- HTTP server has no TLS listener of its own in `Web.por`; use `Network`
+- HTTP server has no TLS listener of its own in `Web.pooria`; use `Network`
   TLS directly or a reverse proxy.
 - Mbed TLS `MBEDTLS_SSL_PROTO_TLS1_2` is the floor; SSLv3/TLS1.0/1.1 are
   not enabled in the config.

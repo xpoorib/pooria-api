@@ -157,10 +157,10 @@ describe('language server (LSP integration)', function () {
   });
 
   it('publishes real compiler diagnostics for a broken file', async () => {
-    const uri = uriOf('bad.por');
+    const uri = uriOf('bad.pooria');
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1,
-        text: fs.readFileSync(path.join(fixtures, 'bad.por'), 'utf8') },
+        text: fs.readFileSync(path.join(fixtures, 'bad.pooria'), 'utf8') },
     });
     const diags = await client.waitForDiagnostics(uri, (d) => d.length >= 1);
     assert.ok(diags.length >= 2, `expected 2 diagnostics, got ${JSON.stringify(diags)}`);
@@ -175,7 +175,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('clears diagnostics when the document is fixed', async () => {
-    const uri = uriOf('bad.por');
+    const uri = uriOf('bad.pooria');
     client.send('textDocument/didChange', {
       textDocument: { uri, version: 2 },
       contentChanges: [{ text: 'print("fine").\n' }],
@@ -185,20 +185,20 @@ describe('language server (LSP integration)', function () {
   });
 
   it('reports no errors for a valid multi-file program', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1,
-        text: fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8') },
+        text: fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8') },
     });
     const diags = await client.waitForDiagnostics(uri, (d) => Array.isArray(d) && d.length === 0);
     assert.deepStrictEqual(diags, []);
   });
 
   it('reports invalid = usage from the real compiler', async () => {
-    const uri = uriOf('lexbad.por');
+    const uri = uriOf('lexbad.pooria');
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1,
-        text: fs.readFileSync(path.join(fixtures, 'lexbad.por'), 'utf8') },
+        text: fs.readFileSync(path.join(fixtures, 'lexbad.pooria'), 'utf8') },
     });
     const diags = await client.waitForDiagnostics(uri, (d) => d.length >= 1);
     assert.match(diags[0].message, /'='/);
@@ -211,7 +211,7 @@ describe('language server (LSP integration)', function () {
                             check: { onType: true, debounceMs: 100, onSave: true } } },
     });
     await new Promise((r) => setTimeout(r, 600)); // let discovery fail
-    const uri = uriOf('noc.por');
+    const uri = uriOf('noc.pooria');
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1,
         text: 'let y be 1 = 2.\n' },
@@ -229,7 +229,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('completes modules after `use `', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     const res = await client.request('textDocument/completion', {
       textDocument: { uri },
       position: { line: 0, character: 4 }, // after "use "
@@ -242,7 +242,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('completes module members after `Qualifier.`', async () => {
-    const uri = uriOf('mathuse.por');
+    const uri = uriOf('mathuse.pooria');
     const text = 'use Math.\nMath.\n';
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1, text },
@@ -260,10 +260,10 @@ describe('language server (LSP integration)', function () {
   });
 
   it('completes keywords and prelude in expression position', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     const res = await client.request('textDocument/completion', {
       textDocument: { uri },
-      position: { line: 4, character: 0 }, // empty area of main.por
+      position: { line: 4, character: 0 }, // empty area of main.pooria
     });
     const items = res.result.items ?? res.result;
     const labels = items.map((i: any) => i.label);
@@ -274,9 +274,9 @@ describe('language server (LSP integration)', function () {
   });
 
   it('hovers a function with its signature and doc', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     // find `triple` in "print(to_text(triple(4)))." — line 3
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.includes('triple('));
     const col = lines[line].indexOf('triple');
@@ -291,8 +291,8 @@ describe('language server (LSP integration)', function () {
   });
 
   it('goes to definition across files', async () => {
-    const uri = uriOf('main.por');
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const uri = uriOf('main.pooria');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.includes('triple('));
     const col = lines[line].indexOf('triple');
@@ -302,13 +302,13 @@ describe('language server (LSP integration)', function () {
     });
     assert.ok(res.result, 'definition result');
     const loc = Array.isArray(res.result) ? res.result[0] : res.result;
-    assert.strictEqual(loc.uri, uriOf('helpers.por'));
+    assert.strictEqual(loc.uri, uriOf('helpers.pooria'));
     assert.strictEqual(loc.range.start.line, 3); // `function triple` is on line 3
   });
 
   it('finds references across files', async () => {
-    const uri = uriOf('main.por');
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const uri = uriOf('main.pooria');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.includes('triple('));
     const col = lines[line].indexOf('triple');
@@ -319,14 +319,14 @@ describe('language server (LSP integration)', function () {
     });
     const locs = res.result as any[];
     const uris = new Set(locs.map((l) => l.uri));
-    assert.ok(uris.has(uriOf('helpers.por')), 'declaration');
-    assert.ok(uris.has(uriOf('main.por')), 'use site');
+    assert.ok(uris.has(uriOf('helpers.pooria')), 'declaration');
+    assert.ok(uris.has(uriOf('main.pooria')), 'use site');
     assert.ok(locs.length >= 2, `got ${locs.length}`);
   });
 
   it('renames a symbol across files', async () => {
-    const uri = uriOf('main.por');
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const uri = uriOf('main.pooria');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.includes('triple('));
     const col = lines[line].indexOf('triple');
@@ -337,15 +337,15 @@ describe('language server (LSP integration)', function () {
     });
     assert.ok(res.result, 'rename result');
     const changes = res.result.changes;
-    assert.ok(changes[uriOf('helpers.por')], 'helpers changed');
-    assert.ok(changes[uriOf('main.por')], 'main changed');
-    const helperEdit = changes[uriOf('helpers.por')].find((e: any) => e.newText === 'triple3');
+    assert.ok(changes[uriOf('helpers.pooria')], 'helpers changed');
+    assert.ok(changes[uriOf('main.pooria')], 'main changed');
+    const helperEdit = changes[uriOf('helpers.pooria')].find((e: any) => e.newText === 'triple3');
     assert.ok(helperEdit, 'declaration renamed');
   });
 
   it('refuses to rename prelude functions', async () => {
-    const uri = uriOf('main.por');
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const uri = uriOf('main.pooria');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.includes('print('));
     const col = lines[line].indexOf('print');
@@ -358,7 +358,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('returns document symbols', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     const res = await client.request('textDocument/documentSymbol', {
       textDocument: { uri },
     });
@@ -373,7 +373,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('provides signature help at a call site', async () => {
-    const uri = uriOf('mathuse.por');
+    const uri = uriOf('mathuse.pooria');
     const text = 'use Math.\nMath.sqrt(4.0).\n';
     client.send('textDocument/didChange', {
       textDocument: { uri, version: 3 },
@@ -389,7 +389,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('produces semantic tokens', async () => {
-    const uri = uriOf('main.por');
+    const uri = uriOf('main.pooria');
     const res = await client.request('textDocument/semanticTokens/full', {
       textDocument: { uri },
     });
@@ -399,7 +399,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('formats a document', async () => {
-    const uri = uriOf('messy.por');
+    const uri = uriOf('messy.pooria');
     const messy = 'function f() as Void\nif true then\nprint(1).\nend\nend\n';
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1, text: messy },
@@ -417,8 +417,8 @@ describe('language server (LSP integration)', function () {
   });
 
   it('produces document highlights for a local symbol', async () => {
-    const uri = uriOf('main.por');
-    const text = fs.readFileSync(path.join(fixtures, 'main.por'), 'utf8');
+    const uri = uriOf('main.pooria');
+    const text = fs.readFileSync(path.join(fixtures, 'main.pooria'), 'utf8');
     const lines = text.split('\n');
     const line = lines.findIndex((l) => l.startsWith('let origin'));
     const col = lines[line].indexOf('origin');
@@ -431,7 +431,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('goes to definition for a stdlib member into the bundled library', async () => {
-    const uri = uriOf('mathdef.por');
+    const uri = uriOf('mathdef.pooria');
     const text = 'use Math.\nprint(Math.sqrt(4.0)).\n';
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1, text },
@@ -443,13 +443,13 @@ describe('language server (LSP integration)', function () {
     });
     const loc = Array.isArray(res.result) ? res.result[0] : res.result;
     assert.ok(loc, 'definition for Math.sqrt');
-    assert.ok(loc.uri.endsWith('/vscode/lib/Math.por'),
+    assert.ok(loc.uri.endsWith('/vscode/lib/Math.pooria'),
       `bundled library target, got ${loc.uri}`);
     assert.strictEqual(loc.range.start.line >= 0, true);
   });
 
   it('provides quickfix: add missing use for a workspace module qualifier', async () => {
-    const uri = uriOf('wqf.por');
+    const uri = uriOf('wqf.pooria');
     const text = 'print(to_text(helpers.triple(4))).\n';
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1, text },
@@ -465,12 +465,15 @@ describe('language server (LSP integration)', function () {
     const actions = res.result as any[];
     const add = actions.find((a) => a.title.includes('use "helpers"'));
     assert.ok(add, `actions: ${JSON.stringify(actions.map((a) => a.title))}`);
+    const edits = add.edit.changes[uri];
+    assert.ok(edits.some((e: any) => e.newText === 'use "helpers".\n'),
+      `quickfix must use the extensionless module path: ${JSON.stringify(edits)}`);
     // the fixed program must compile
     const fixed = 'use "helpers".\n' + text;
-    const tmp = path.join(os.tmpdir(), `wqf-${process.pid}.por`);
+    const tmp = path.join(os.tmpdir(), `wqf-${process.pid}.pooria`);
     fs.writeFileSync(tmp, fixed, 'utf8');
-    const helpersDst = path.join(path.dirname(tmp), 'helpers.por');
-    fs.copyFileSync(path.join(fixtures, 'helpers.por'), helpersDst);
+    const helpersDst = path.join(path.dirname(tmp), 'helpers.pooria');
+    fs.copyFileSync(path.join(fixtures, 'helpers.pooria'), helpersDst);
     const r = await runProcess(path.join(repoRoot, 'por'), ['check', tmp], { timeoutMs: 10000 });
     fs.unlinkSync(tmp);
     fs.unlinkSync(helpersDst);
@@ -478,7 +481,7 @@ describe('language server (LSP integration)', function () {
   });
 
   it('provides quickfix: add missing use for a stdlib function', async () => {
-    const uri = uriOf('quickfix.por');
+    const uri = uriOf('quickfix.pooria');
     const text = 'print(to_text(sqrt(4.0))).\n';
     client.send('textDocument/didOpen', {
       textDocument: { uri, languageId: 'pooria', version: 1, text },
@@ -499,7 +502,7 @@ describe('language server (LSP integration)', function () {
     assert.ok(edits.some((e: any) => e.newText === 'Math.sqrt'), 'qualifies the call');
     // and the result must compile
     const applied = 'use Math.\n' + text.replace('sqrt(', 'Math.sqrt(');
-    const tmp = path.join(os.tmpdir(), `qf-${process.pid}.por`);
+    const tmp = path.join(os.tmpdir(), `qf-${process.pid}.pooria`);
     fs.writeFileSync(tmp, applied, 'utf8');
     const r = await runProcess(path.join(repoRoot, 'por'), ['check', tmp], { timeoutMs: 10000 });
     fs.unlinkSync(tmp);

@@ -36,7 +36,7 @@ ecosystem already requires:
 git clone https://github.com/xpoorib/pooria-ecosystem
 cd pooria-ecosystem
 make -j            # builds build/libpooriadb.a and links it into ./por
-make test          # includes tests/pooriadb_test.por (also under POR_GC_STRESS=1)
+make test          # includes tests/pooriadb_test.pooria (also under POR_GC_STRESS=1)
 bash tests/pooriadb.sh   # guards: SQLite independence, doctor, suite
 ```
 
@@ -44,8 +44,8 @@ Build options:
 
 | variable | default | effect |
 |---|---|---|
-| `POR_POORIADB=1` | yes on Linux/macOS | compile `vendor/pooriadb/*.c` into `build/libpooriadb.a`, build `ext/pooriadb_ext.c`, register the natives, embed `lib/PooriaDB.por` |
-| `POR_POORIADB=0` | — | opt out; `PooriaDB` still compiles but its natives are absent — every call raises `fault`, and `tests/pooriadb_test.por` skips itself |
+| `POR_POORIADB=1` | yes on Linux/macOS | compile `vendor/pooriadb/*.c` into `build/libpooriadb.a`, build `ext/pooriadb_ext.c`, register the natives, embed `lib/PooriaDB.pooria` |
+| `POR_POORIADB=0` | — | opt out; `PooriaDB` still compiles but its natives are absent — every call raises `fault`, and `tests/pooriadb_test.pooria` skips itself |
 | Windows (MSYS2/MinGW) | **off by default** | the engine is POSIX-only (`flock`, `pread`/`pwrite`, pthreads); force with `POR_POORIADB=1` only on a toolchain that provides them |
 
 `make distclean` removes the engine objects with the rest of `build/`.
@@ -138,7 +138,7 @@ recomputes `pk_count`/`pk_alias`. Without it, *any* catalog reload —
 opening an existing file, `ROLLBACK`, or a statement-abort — silently
 dropped the `INTEGER PRIMARY KEY` rowid alias, and **duplicate primary
 keys were accepted** (reproduced in pure C against the unmodified
-engine; see `vendor/pooriadb/README.md`). `tests/pooriadb_test.por`
+engine; see `vendor/pooriadb/README.md`). `tests/pooriadb_test.pooria`
 pins the fixed behavior with a duplicate-after-reopen regression test.
 Push the fix to `xpoorib/pooria-db` and drop the local change when the
 pin includes it.
@@ -168,7 +168,7 @@ pin includes it.
 
 | what | where |
 |---|---|
-| module suite: create/insert/read with `?`, param types, injection-as-data, multi-statement, commit/rollback/abort, bulk rows (GC rooting), BUSY, reopen + persistence, stale handles, error kinds | `tests/pooriadb_test.por` — picked up by `por test tests`, re-run under `POR_GC_STRESS=1` by `tests/stdlib.sh` |
+| module suite: create/insert/read with `?`, param types, injection-as-data, multi-statement, commit/rollback/abort, bulk rows (GC rooting), BUSY, reopen + persistence, stale handles, error kinds | `tests/pooriadb_test.pooria` — picked up by `por test tests`, re-run under `POR_GC_STRESS=1` by `tests/stdlib.sh` |
 | guards: no `sqlite` in the engine, doctor reports the backend, suite passes | `tests/pooriadb.sh` (CI: build-and-test job) |
 | opt-out build (`POR_POORIADB=0`) + suites (pooriadb skips itself) | CI job `pooriadb-opt-out` |
 | ASan/UBSan + leak detection over the engine and addon | CI job `asan` (`make test-asan`) |

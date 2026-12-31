@@ -22,12 +22,12 @@ Every change is re-verified and shown in the status bar, e.g.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `pooria.check.onSave` | `true` | Run `por check` when a `.por` file is saved |
+| `pooria.check.onSave` | `true` | Run `por check` when a `.pooria` file is saved |
 | `pooria.check.onType` | `true` | Run `por check` while typing (debounced) |
 | `pooria.check.debounceMs` | `1000` | Quiet period before an on-type check starts |
 | `pooria.check.timeoutMs` | `10000` | Kill a `por check` that runs longer than this |
 
-On-type checks write a temporary `.por-check-*.por` file **next to the edited
+On-type checks write a temporary `.pooria-check-*.pooria` file **next to the edited
 file** (so relative `use` imports resolve), map the reported paths back to
 your file, and delete it afterwards. A new check cancels the in-flight one;
 results from superseded checks are never published.

@@ -1,9 +1,9 @@
-# POORIA application framework (`lib/App.por`)
+# POORIA application framework (`lib/App.pooria`)
 
 `App` is an application framework written **in POORIA** on top of three
 library modules: `Web` (HTTP server + routing + middleware), `Database`
 (SQL) and `Crypto` (password hashing, HMAC, random tokens). The compiler
-and VM have no knowledge of `App`; deleting `lib/App.por` leaves a working
+and VM have no knowledge of `App`; deleting `lib/App.pooria` leaves a working
 compiler. An application can use any layer directly (`Web.router()`,
 `Database.exec(...)`) and mix in framework helpers as needed.
 

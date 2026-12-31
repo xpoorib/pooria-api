@@ -27,7 +27,7 @@ jobs:
         run: bash tests/package.sh
 
       # the PooriaDB engine is vendored (no network) and SQLite-free;
-      # guards + dedicated module suite (tests/pooriadb_test.por also
+      # guards + dedicated module suite (tests/pooriadb_test.pooria also
       # runs inside `make test` above, incl. the POR_GC_STRESS=1 pass)
       - name: PooriaDB guards (SQLite independence + module suite)
         run: bash tests/pooriadb.sh
@@ -47,7 +47,7 @@ jobs:
 
   pooriadb-opt-out:
     # POR_POORIADB=0 must still build and pass every suite that does
-    # not need the engine (tests/pooriadb_test.por skips itself)
+    # not need the engine (tests/pooriadb_test.pooria skips itself)
     name: PooriaDB=0 minimal build (Ubuntu)
     runs-on: ubuntu-latest
     steps:
@@ -200,7 +200,7 @@ jobs:
         run: npm ci
 
       # the extension ships generated copies of the stdlib; they must
-      # match what gen:stdlib produces from lib/*.por (pretest regenerates
+      # match what gen:stdlib produces from lib/*.pooria (pretest regenerates
       # them locally, which previously hid committed drift)
       - name: Generated stdlib fixtures in sync
         run: |

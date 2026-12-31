@@ -1101,7 +1101,7 @@ static void test_fs_helpers(void) {
   snprintf(sub, sizeof sub, "%s/a/b/c", dir);
   CHECK(fs_mkdir_p(sub) == 0, "mkdir_p failed on a fresh path");
   CHECK(fs_is_dir(sub), "mkdir_p did not create nested dirs");
-  /* overwrite the file twice: content replaced, no .por-tmp leftovers */
+  /* overwrite the file twice: content replaced, no .pooria-tmp leftovers */
   CHECK(fs_write_file(f, "second", 6) == 0, "write_file overwrite failed");
   size_t n = 0;
   char *txt = fs_read_file(f, &n);
@@ -1112,7 +1112,7 @@ static void test_fs_helpers(void) {
   if (dh) {
     struct dirent *de;
     while ((de = readdir(dh)) != NULL)
-      if (strstr(de->d_name, ".por-tmp") != NULL) leftover = 1;
+      if (strstr(de->d_name, ".pooria-tmp") != NULL) leftover = 1;
     closedir(dh);
   }
   CHECK(!leftover, "temp file left behind by fs_write_file");

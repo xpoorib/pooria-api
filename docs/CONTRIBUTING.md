@@ -56,7 +56,7 @@ without a `src/portable.h` shim.
   (no network, no tokens).
 - `tests/stdlib.sh` — ecosystem modules, application framework, SDK
   commands (run through the real `por` binary, including a GC-stress pass).
-- `tests/*_test.por` — native test programs executed by `por test tests`
+- `tests/*_test.pooria` — native test programs executed by `por test tests`
   (crypto, database, framework, system/async).
 - Every bug fix lands with a regression test that fails before the fix.
 

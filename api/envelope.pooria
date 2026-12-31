@@ -1,4 +1,4 @@
-# envelope.por — {ok,data} / {ok,error} JSON envelopes for the POORIA
+# envelope.pooria — {ok,data} / {ok,error} JSON envelopes for the POORIA
 # Language API (api/).
 #
 # Every response is an envelope, matching the JSON API layer contract of

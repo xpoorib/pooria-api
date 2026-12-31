@@ -6,7 +6,7 @@ and POORIA programs reach it through their own HTTP client. The
 connection chain this repository ships end to end:
 
 ```
-POORIA program (api/client.por)  --HTTP-->  POORIA Language API (api/server.por)  --SQL-->  SQLite
+POORIA program (api/client.pooria)  --HTTP-->  POORIA Language API (api/server.pooria)  --SQL-->  SQLite
                                          \--fork/exec-->  por check | por run | por docs | por fmt
 ```
 
@@ -42,12 +42,12 @@ local edit. No destructive deduplication is performed by this API audit.
 
 | file | role |
 |---|---|
-| `api/server.por` | the service: App framework + Database + compiler jobs |
-| `api/client.por` | POORIA client library — the language → API connection |
-| `api/demo.por` | scripted tour through the client (golden transcript) |
-| `api/envelope.por` | `{ok,data}` / `{ok,error}` envelopes, validation `fields`, and error handler |
-| `api/lsp.por` | structural fallback and static language tables: positions, declarations, signature, code actions, search, diagnostic parsing, and `use` completion |
-| `api/sem.por` | semantic bridge: `sem_request` native (compiler AST + sema), v1-shape mapping, document sync |
+| `api/server.pooria` | the service: App framework + Database + compiler jobs |
+| `api/client.pooria` | POORIA client library — the language → API connection |
+| `api/demo.pooria` | scripted tour through the client (golden transcript) |
+| `api/envelope.pooria` | `{ok,data}` / `{ok,error}` envelopes, validation `fields`, and error handler |
+| `api/lsp.pooria` | language intelligence: positions, declarations, completion, hover, signature, definition, references, rename, symbols, code actions, search, and diagnostic parsing; signature/code actions/search and `use` completion remain structural |
+| `api/sem.pooria` | semantic bridge: `sem_request` native (compiler AST + sema), v1-shape mapping, document sync |
 | `src/semquery.c`, `ext/sem_ext.c` | the compiler-side semantic query engine (occurrence/scope model, stable ids, incremental sessions) |
 | `tests/api.sh` | 129 checks: protocol, CRUD, jobs, LSP surface, semantic engine, demo, restart, 501 path |
 
@@ -55,9 +55,9 @@ local edit. No destructive deduplication is performed by this API audit.
 
 ```sh
 # from the repository root (the default compiler path is ./por)
-POR_API_PORT=8787 POR_API_DB=/tmp/api.db por run api/server.por
+POR_API_PORT=8787 POR_API_DB=/tmp/api.db por run api/server.pooria
 # in another shell:
-POR_API_BASE=http://127.0.0.1:8787 por run api/demo.por
+POR_API_BASE=http://127.0.0.1:8787 por run api/demo.pooria
 ```
 
 Configuration (environment):
@@ -115,7 +115,7 @@ header).
 | POST | `/api/hover` | `{source, line, col}` | 200 `{found, word, kind, signature, documentation, module, source, line, col}` | 400/422 |
 | POST | `/api/signature` | `{source, line, col}` | 200 `{found, name, signature, documentation, module, active_parameter}` | 400/422 |
 | POST | `/api/symbols` | `{source}` | 200 `[{kind, name, line, col, indent, detail}]` document outline | 400/422 |
-| POST | `/api/definition` | `{source, line, col}` | 200 `{found, word, kind, source, line, col}` (`source`: `<document>` / `lib/X.por` / `""`) | 400/422 |
+| POST | `/api/definition` | `{source, line, col}` | 200 `{found, word, kind, source, line, col}` (`source`: `<document>` / `lib/X.pooria` / `""`) | 400/422 |
 | POST | `/api/references` | `{source, line, col}` | 200 `{word, count, references:[{line, col}]}` | 400/422 |
 | POST | `/api/rename` | `{source, line, col, new_name}` | 200 `{ok, word, new_name, count, edits:[{line, col, length, new_text}]}` | 400/422 |
 | POST | `/api/format` | `{source}` | 200 `{ok, source, diagnostics}` (canonical `por fmt` output) | 400/422/501 |
@@ -188,7 +188,7 @@ The six positional endpoints — `/api/completion`, `/api/hover`,
 are answered by the **real POORIA compiler**: `src/semquery.c` builds an
 occurrence/scope model over the parser AST plus sema results
 (`ext/sem_ext.c` exposes it as the in-process `sem_request` native;
-`api/sem.por` maps the JSON payloads onto the v1 response shapes).
+`api/sem.pooria` maps the JSON payloads onto the v1 response shapes).
 
 - **Request contract (v1 unchanged, v2 additive).** The v1 body
   (`source`, `line`, `col`, `new_name`) is authoritative; optional
@@ -206,13 +206,15 @@ occurrence/scope model over the parser AST plus sema results
   occurrence), `type`, `signature`, `analysis` (`cached`, `versions`),
   and `diagnostics` when parsing/sema produced errors.
 - **Incremental analysis.** `POST /api/lsp/sync` registers/removes
-  documents and returns per-uri `versions`. The analysis session is keyed
-  by all document URIs, versions, and content; an exact repeated request
-  reports `analysis.cached: true`. Document updates and workspace-root
-  changes invalidate cached results before the next query, so a sync
-  cannot replay a stale cross-file answer. An explicit empty `root`
+  documents and returns per-uri `versions`. The analysis session
+  fingerprint covers every document URI, version, and content, while the
+  exact-request result cache also includes the query position. An exact
+  repeated request reports `analysis.cached: true`. Unchanged document
+  state reuses the session; document updates and workspace-root changes
+  invalidate cached results and rebuild it before the next query, so a
+  sync cannot replay a stale cross-file answer. An explicit empty `root`
   clears the previous workspace root.
-- **Multi-file.** `use "path.por".` imports resolve against the
+- **Multi-file.** `use "path.pooria".` imports resolve against the
   importing file's directory and the workspace `root`; members of
   imported modules resolve through the compiler's module semantics
   (cross-file definition/references/rename work on synced documents).
@@ -247,7 +249,7 @@ under `limits`):
 ## Client usage (language → API)
 
 ```pooria
-use "api/client.por".
+use "api/client.pooria".
 
 let r be client.save_program("http://127.0.0.1:8787", "hello", "print(42).").
 # r = {"ok": Bool, "status": Int, "data": Any, "error": {code, message}}
@@ -257,7 +259,7 @@ if r["ok"] == true then
 end
 ```
 
-`api/demo.por` walks the whole surface (health, version, save, list,
+`api/demo.pooria` walks the whole surface (health, version, save, list,
 get, check ×2, run, update, re-run, history, delete, 404) and prints a
 deterministic transcript that `tests/api.sh` compares byte for byte.
 

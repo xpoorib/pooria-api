@@ -66,7 +66,7 @@ risks):
 - The documented limitations listed in those two documents (single
   threaded HTTP server, cooperative (non-parallel) async, terminal-only
   UI, SQLite-only database backend, no built-in CSRF helper, no TLS
-  listener in `Web.por`).
+  listener in `Web.pooria`).
 
 ## Known areas audited and hardened
 

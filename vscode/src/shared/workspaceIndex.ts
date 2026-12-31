@@ -1,5 +1,5 @@
 /**
- * Workspace index: parses every .por file once and resolves cross-module
+ * Workspace index: parses every .pooria file once and resolves cross-module
  * references (imports, record fields, stdlib members via the catalog).
  */
 
@@ -91,9 +91,9 @@ export class WorkspaceIndex {
     this.files.clear();
   }
 
-  /** Recursively scan roots for .por files (skips dot-dirs, node_modules, out). */
+  /** Recursively scan roots for .pooria files (skips dot-dirs, node_modules, out). */
   scan(): void {
-    const skip = new Set(['node_modules', '.git', '.vscode', 'out', 'dist', '.por-check']);
+    const skip = new Set(['node_modules', '.git', '.vscode', 'out', 'dist', '.pooria-check']);
     const walk = (dir: string, depth: number): void => {
       if (depth > 12) return;
       let entries: fs.Dirent[];
@@ -107,7 +107,7 @@ export class WorkspaceIndex {
         if (e.isDirectory()) {
           if (skip.has(e.name)) continue;
           walk(path.join(dir, e.name), depth + 1);
-        } else if (e.isFile() && e.name.endsWith('.por')) {
+        } else if (e.isFile() && e.name.endsWith('.pooria')) {
           const fsPath = path.join(dir, e.name);
           const uri = pathToUri(fsPath);
           if (this.files.has(uri)) continue;
@@ -138,7 +138,7 @@ export class WorkspaceIndex {
     }
     const base = path.dirname(fromFsPath);
     let p = path.resolve(base, imp.path);
-    if (!p.endsWith('.por')) p += '.por';
+    if (!p.endsWith('.pooria')) p += '.pooria';
     const uri = pathToUri(p);
     const entry = this.files.get(uri);
     if (entry) return { kind: 'file', entry };

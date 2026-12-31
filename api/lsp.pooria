@@ -1,4 +1,4 @@
-# lsp.por — language intelligence behind the LSP-facing endpoints of
+# lsp.pooria — language intelligence behind the LSP-facing endpoints of
 # the POORIA Language API (docs/API-SERVICE.md): completion, hover,
 # signature help, definition, references, rename, document symbols,
 # quick-fix code actions, symbol search and structured diagnostics.
@@ -367,7 +367,7 @@ end
 #    source, line, col, receiver}
 # kind: function | type | native | variable | parameter | module |
 #       prelude | builtinType | keyword | "" (not found).
-# source: "<document>" | "lib/X.por" | "" (no navigable location).
+# source: "<document>" | "lib/X.pooria" | "" (no navigable location).
 # line/col are 0-based; -1 when there is no location.
 function resolve_name(modules as List[Any], source as Text, ln as Int,
                       name as Text, receiver as Text) as Map[Any, Any]

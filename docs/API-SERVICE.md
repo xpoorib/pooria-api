@@ -7,12 +7,36 @@ connection chain this repository ships end to end:
 
 ```
 POORIA program (api/client.por)  --HTTP-->  POORIA Language API (api/server.por)  --SQL-->  SQLite
-                                         \--fork/exec-->  por check | por run | por docs
+                                         \--fork/exec-->  por check | por run | por docs | por fmt
 ```
 
 Development-grade service — loopback binding, no authentication, it
 runs submitted code. Like `examples/*` in the language project: proof
 of the stack working together, not production hosting.
+
+## Repository responsibility and overlap
+
+This checkout is the **POORIA ecosystem distribution**, not merely a thin
+HTTP wrapper. Its operational API responsibility is the `api/` service:
+program persistence, compiler jobs, diagnostics, and language-intelligence
+endpoints. The same tree also bundles the compiler, VM, standard library,
+package manager, native extensions, and VS Code tooling used by that service.
+
+A source comparison with `xpoorib/pooria-language` found substantial
+overlap in compiler/runtime/package-manager code and in the editor tooling.
+It is **not safe to delete those trees as an isolated cleanup**: this API
+imports ecosystem modules such as `App`, `Database`, and `System`, which are
+not interchangeable with the current `pooria-language` module set, and the
+bundled test suites exercise them directly.
+
+Recommended long-term boundary: keep `pooria-language` as the canonical
+language/compiler repository and make `pooria-api` the ecosystem service
+layer, consuming a pinned compiler toolchain; ecosystem modules should be
+owned by their component repositories rather than copied into the language
+repository. Until that migration is planned and tested, this checkout must
+be treated as a standalone ecosystem distribution. Splitting or removing
+duplicated trees is a separate dependency and release migration, not a safe
+local edit. No destructive deduplication is performed by this API audit.
 
 ## Files
 
@@ -21,11 +45,11 @@ of the stack working together, not production hosting.
 | `api/server.por` | the service: App framework + Database + compiler jobs |
 | `api/client.por` | POORIA client library — the language → API connection |
 | `api/demo.por` | scripted tour through the client (golden transcript) |
-| `api/envelope.por` | `{ok,data}` / `{ok,error}` envelope helpers + error handler |
-| `api/lsp.por` | language intelligence: positions, declarations, completion, hover, signature, definition, references, rename, symbols, code actions, search, diagnostic parsing (structural layer: signature/code actions/search + `use` completion) |
+| `api/envelope.por` | `{ok,data}` / `{ok,error}` envelopes, validation `fields`, and error handler |
+| `api/lsp.por` | structural fallback and static language tables: positions, declarations, signature, code actions, search, diagnostic parsing, and `use` completion |
 | `api/sem.por` | semantic bridge: `sem_request` native (compiler AST + sema), v1-shape mapping, document sync |
 | `src/semquery.c`, `ext/sem_ext.c` | the compiler-side semantic query engine (occurrence/scope model, stable ids, incremental sessions) |
-| `tests/api.sh` | 102 checks: protocol, CRUD, jobs, LSP surface, semantic engine, demo, restart, 501 path |
+| `tests/api.sh` | 129 checks: protocol, CRUD, jobs, LSP surface, semantic engine, demo, restart, 501 path |
 
 ## Run
 
@@ -45,7 +69,7 @@ Configuration (environment):
 | `POR_API_DB` | `pooria-api.db` | SQLite file; a sibling `<db>-scratch/` holds compiler-job files |
 | `POR_API_RUN_TIMEOUT_MS` | `10000` | upper bound for one run job |
 | `POR_API_DISABLE_EXEC` | `0` | `1` = compiler endpoints answer `501 unsupported` |
-| `POR_API_POR` | `./por` | `por` binary used for `check`/`run`/`docs` jobs (the language's `System.argv0()` is the *script* path, so the binary cannot be discovered from inside) |
+| `POR_API_POR` | `./por` | `por` binary used for `check`/`run`/`docs`/`fmt` jobs (the language's `System.argv0()` is the *script* path, so the binary cannot be discovered from inside) |
 
 ## Envelope contract
 
@@ -57,19 +81,25 @@ language project, `docs/language-spec.md` §12.13):
 {"ok": false, "error": {"code": "…", "message": "…"}}
 ```
 
-Error codes: `bad_request` (400 — malformed JSON, bad `:id`, faults),
-`validation` (422 — `App.validate` rules), `not_found` (404), `internal`
-(500 — messages never leaked), `unsupported` (501 — compiler endpoints
-disabled). `204` (delete) has an empty body. The framework's hardcoded
-`405 method not allowed` reply is the one non-envelope response
-(`{"error":"method not allowed"}` plus an `Allow` header).
+Error codes: `bad_request` (400 — malformed JSON, a non-object JSON body,
+bad `:id`, faults), `validation` (422 — field rules), `not_found` (404),
+`internal` (500 — messages never leaked), `unsupported` (501 — compiler
+endpoints disabled). Validation errors retain `code` and `message` and may
+add `error.fields`, a field-to-message object, for clients that want
+structured validation details. A JSON `null` body is a `400`
+(`request body must be a JSON object`); a zero-length body retains the
+legacy empty-object behavior for optional routes. `204` (delete) has an
+empty body. The
+framework's hardcoded `405 method not allowed` reply is the one
+non-envelope response (`{"error":"method not allowed"}` plus an `Allow`
+header).
 
 ## Endpoints
 
 | method | path | body | success | errors |
 |---|---|---|---|---|
 | GET | `/api/health` | – | 200 `{status:"up"}` | – |
-| GET | `/api/version` | – | 200 `{language, version, api}` | – |
+| GET | `/api/version` | – | 200 `{language, version, api, contract_version}` (`api` remains legacy `"1"`; contract is `"2.0"`) | – |
 | GET | `/api/capabilities` | – | 200 LSP contract: coordinates, feature→endpoint map, keywords, prelude, builtin types, limits | – |
 | GET | `/api/modules` | – | 200 `[{name, source, functions:[{name, signature, doc, line}], types:[…]}]` (16 modules, 0-based `line`) | 501 |
 | GET | `/api/programs` | – | 200 `[program…]` ordered by id | – |
@@ -77,9 +107,10 @@ disabled). `204` (delete) has an empty body. The framework's hardcoded
 | GET | `/api/programs/:id` | – | 200 `program` | 400/404 |
 | PUT | `/api/programs/:id` | `{name?, source?}` | 200 `program` | 400/404/422 |
 | DELETE | `/api/programs/:id` | – | 204 empty | 400/404 |
-| POST | `/api/programs/:id/run` | `{timeout_ms?}` | 200 `{run_id, exit_code, timed_out, stdout, stderr, duration_ms}` | 400/404/501 |
+| POST | `/api/programs/:id/run` | `{timeout_ms?}` | 200 `{run_id, exit_code, timed_out, stdout, stderr, duration_ms}` | 400/404/422/501 |
 | GET | `/api/programs/:id/runs` | – | 200 `[run…]` (oldest first) | 400/404 |
 | POST | `/api/check` | `{source}` | 200 `{ok, diagnostics:[{line, col, severity, message, raw, parsed}]}` (0-based) | 400/422/501 |
+| POST | `/api/lsp/sync` | `{root?, documents?: [{uri, text, version?}], remove?: [uri]}` | 200 `{docs, versions, engine}`; updates the semantic document session | 400/422 |
 | POST | `/api/completion` | `{source, line, col}` | 200 `{line, col, prefix, context, items:[{label, kind, detail, documentation, module}]}` | 400/422 |
 | POST | `/api/hover` | `{source, line, col}` | 200 `{found, word, kind, signature, documentation, module, source, line, col}` | 400/422 |
 | POST | `/api/signature` | `{source, line, col}` | 200 `{found, name, signature, documentation, module, active_parameter}` | 400/422 |
@@ -103,7 +134,23 @@ and is still recorded in the database. Jobs execute sequentially —
 
 Validation rules on create/update: `name` required Text ≤ 80 chars,
 `source` required Text ≤ 200 000 chars. On `PUT`, absent keys keep the
-stored value; an explicit `null` fails as `required`.
+stored value; an explicit `null` fails as `required`, and a body containing
+neither `name` nor `source` is rejected instead of performing a no-op
+update. All JSON request bodies must be objects; arrays and scalar bodies
+receive a 400 `bad_request` envelope.
+
+`timeout_ms` on the run endpoint must be an `Int` in the inclusive range
+100…`POR_API_RUN_TIMEOUT_MS`; invalid types or ranges return 422 with
+`error.fields.timeout_ms`. Positional `line`/`col` values accept integers
+and integer-like text/Num inputs for compatibility, but are normalized to
+`Int` before use; fractional or negative values return 422 with structured
+fields. The v2 `documents` field is a list of at most 128 objects, each with
+text `uri` and `text` fields and an optional integer `version`; an omitted
+version preserves an existing document's version (new documents use `0`).
+`remove` is a list of non-empty text URIs. Invalid v2 metadata returns 422 rather than
+being coerced or silently discarded. Native semantic safety/state failures
+(unsafe paths, unwritable scratch files, or a missing entry document) remain
+400 `bad_request`; malformed field shapes are rejected as 422 before that boundary.
 
 ## LSP surface (for `pooria-lsp`)
 
@@ -118,13 +165,14 @@ should read at `initialize`. Feature mapping:
 | `textDocument/signatureHelp` | `POST /api/signature` | innermost call around the cursor (current line + up to 20 lines back), `active_parameter` = depth-0 comma count (structural; not yet sema-backed) |
 | `textDocument/documentSymbol` | `POST /api/symbols` | flat list; nest children client-side by `indent`; items carry `id`, `range`, `type` |
 | `textDocument/definition` | `POST /api/definition` | semantic binding of the occurrence under the cursor (scope analysis, cross-file); prelude/builtin types report `found:true, line:-1` (no location) |
-| `textDocument/references` + `documentHighlight` | `POST /api/references` | all synced documents (cross-file), declaration + type-annotation occurrences, `is_decl`/`length`/`range`/`uri` per entry; comments and strings are not occurrences |
+| `textDocument/references` | `POST /api/references` | all synced documents (cross-file), declaration + type-annotation occurrences, `is_decl`/`length`/`range`/`uri` per entry; comments and strings are not occurrences |
+| `textDocument/documentHighlight` | **client-side / adapter over `/api/references`** | the optional `pooria-lsp` bridge does not delegate highlights; its structural analyzer handles them |
 | `textDocument/rename` | `POST /api/rename` | whole-identifier `TextEdit`s across all synced documents; refuses on scope conflicts or unresolved same-name occurrences; invalid identifiers -> 400 |
 | `textDocument/formatting` | `POST /api/format` | the real `por fmt` (canonical output; no indent options) |
 | `textDocument/codeAction` | `POST /api/code_actions` | quick fixes for `undefined name 'X'` -> `Add 'use M.'` (stdlib only) |
 | `workspace/symbol` | `GET /api/symbols/search` | stdlib + programs stored in this API |
 | `initialize` capabilities | `GET /api/capabilities` | coordinates, feature map, keywords/prelude/types, limits, `contract_version`, `semantic` engine block |
-| `semanticTokens`, `foldingRange`, `inlayHints` | **client-side** | need the client's own lexer/workspace index (as the VS Code extension already does) |
+| `semanticTokens`, `foldingRange`, `inlayHints` | **client-side** | need the client's own lexer/workspace index (as the VS Code extension already does); `documentHighlight` is also client-side unless an adapter is added |
 
 Positions: **all 0-based**; columns are **UTF-8 byte offsets**
 (`positionEncoding: "utf-8-bytes"` — tell the client if the document may
@@ -148,7 +196,9 @@ occurrence/scope model over the parser AST plus sema results
   (workspace root for `use` path imports), `documents` (array of
   `{uri, text, version?}` — extra files of the workspace). `source`
   always names the entry document; its text is authoritative over a
-  `documents` entry with the same uri.
+  `documents` entry with the same uri. That matching entry's `version`
+  is retained for the entry. If no version is supplied, an existing
+  synced version is preserved; a new inline entry starts at version 0.
 - **Responses keep every v1 field and shape** (including the top-level
   `symbols` list) and add: `engine` (`"sema"` / `"parse"`), `id`
   (stable symbol identifier `uri#container#kind#name#ordinal`), `range`
@@ -156,14 +206,19 @@ occurrence/scope model over the parser AST plus sema results
   occurrence), `type`, `signature`, `analysis` (`cached`, `versions`),
   and `diagnostics` when parsing/sema produced errors.
 - **Incremental analysis.** `POST /api/lsp/sync` registers/removes
-  documents and returns per-uri `versions`. Analysis runs at most once
-  per (documents, versions, position) fingerprint; a repeat query
-  reports `analysis.cached: true`. Only documents whose text/version
-  changed are re-read and re-analyzed.
+  documents and returns per-uri `versions`. The analysis session is keyed
+  by all document URIs, versions, and content; an exact repeated request
+  reports `analysis.cached: true`. Document updates and workspace-root
+  changes invalidate cached results before the next query, so a sync
+  cannot replay a stale cross-file answer. An explicit empty `root`
+  clears the previous workspace root.
 - **Multi-file.** `use "path.por".` imports resolve against the
   importing file's directory and the workspace `root`; members of
   imported modules resolve through the compiler's module semantics
   (cross-file definition/references/rename work on synced documents).
+  Document URIs are mapped only inside the native scratch directory;
+  parent (`..`) path segments and unrepresentable paths are rejected
+  instead of permitting writes outside that directory.
 - **Position rules.** `line`/`col` are 0-based, cols are UTF-8 byte
   offsets; a position resolves to the exact token occurrence at the
   cursor (identifier/member/annotation name spans), with a
@@ -212,20 +267,22 @@ deterministic transcript that `tests/api.sh` compares byte for byte.
 bash tests/api.sh        # also part of `make test` and `make test-asan`
 ```
 
-102 checks in seven phases: static `por check` of all five modules; the
+129 checks in seven phases: static `por check` of all five modules; the
 envelope protocol over real sockets (curl) incl. 400/404/405/422/204,
-check diagnostics with `<source>` rewriting, run + timeout + history,
-delete cascades; **restart on the same database** (persistence of
-programs *and* runs); **the LSP surface** (capabilities, structured
-diagnostics, completion member/use/local/keyword paths, hover over
-stdlib/prelude/builtin/local, signature `active_parameter`, symbols,
-definition local/stdlib/prelude, references, rename incl. rejection of
-invalid identifiers, canonical + failing format, code actions,
-modules `doc`/`line`, stdlib/module/program search, position
+structured validation fields, non-object bodies, check diagnostics with
+`<source>` rewriting, run + timeout validation + history, delete
+cascades; **restart on the same database** (persistence of programs
+*and* runs); **the LSP surface** (capabilities, structured diagnostics,
+completion member/use/local/keyword paths, hover over
+stdlib/prelude/builtin/local, signature `active_parameter` and normalized
+positions, symbols, definition local/stdlib/prelude, references, rename
+incl. rejection of invalid identifiers, canonical + failing format, code
+actions, modules `doc`/`line`, stdlib/module/program search, position
 validation); **the semantic engine** (multi-file sync, cross-file
 definition/references/rename with stable ids and LSP ranges, incremental
-`analysis.cached` behaviour, comment/string occurrences excluded, rename
-conflict refusal, parameter hovers); the client/demo golden transcript; and the
+`analysis.cached` behaviour and sync invalidation, traversal rejection,
+comment/string occurrences excluded, rename conflict refusal, parameter
+hovers); the client/demo golden transcript; and the
 `POR_API_DISABLE_EXEC=1` path (501 for compiler endpoints, analysis
 endpoints keep working degraded).
 
@@ -247,5 +304,19 @@ endpoints keep working degraded).
   unresolved code, static keyword/prelude tables). `/api/signature`,
   `/api/code_actions` and `use`-line module completion stay structural
   and say so in their responses.
+- The semantic document session is in memory. Restarting the API loses
+  synced documents, versions, and cached analyses; persisted program rows
+  and run history are unaffected.
+- Multi-document semantic sync is not a global transaction. If a later
+  scratch write fails, earlier successful document updates can remain;
+  native errors invalidate cached results, and clients should retry the sync.
+- The bundled compiler and ecosystem modules are coupled to this
+  distribution. `POR_API_POR` can select another executable, but the API
+  is not a drop-in client of the different `pooria-language` module set;
+  see **Repository responsibility and overlap** above.
+- The optional `pooria-lsp` bridge currently delegates completion, hover,
+  signature help, and formatting. Its other navigation and workspace
+  features remain in the LSP client; this service does not claim that
+  bridge is a complete semantic LSP implementation.
 - `POST /api/format` formats canonically only (the `por fmt` default
   indent); syntax errors come back as `ok:false` + diagnostics, not 4xx.

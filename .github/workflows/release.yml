@@ -41,7 +41,7 @@ jobs:
         run: |
           set -eu
           gh release upload "${GITHUB_REF_NAME}" \
-            "dist/poria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" \
-            "dist/poria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz.sha256" \
+            "dist/pooria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" \
+            "dist/pooria-${GITHUB_REF_NAME}-linux-x86_64.tar.gz.sha256" \
             --repo "${GITHUB_REPOSITORY}" \
             --clobber

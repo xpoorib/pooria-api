@@ -1,10 +1,10 @@
 # server.por — the POORIA Language API: a REST service dedicated to the
 # POORIA language. A POORIA client (client.por) talks to it over HTTP,
 # the API persists everything in SQLite and runs compiler jobs
-# (`por check`, `por run`, `por docs`) on demand:
+# (`por check`, `por run`, `por docs`, `por fmt`) on demand:
 #
 #   POORIA program  --HTTP-->  this API  --SQL-->  SQLite database
-#                        \--fork/exec-->  por check | por run | por docs
+#                        \--fork/exec-->  por check | por run | por docs | por fmt
 #
 # Envelope contract: api/envelope.por (docs/API-SERVICE.md).
 #
@@ -57,6 +57,10 @@ if run_timeout < 1 then
 end
 let disable_exec be System.env_or("POR_API_DISABLE_EXEC", "0") == "1".
 let por_bin be System.env_or("POR_API_POR", "./por").
+# `api` remains the legacy major identifier for v1 clients. The full
+# additive contract is versioned separately and advertised by both info
+# endpoints.
+let api_contract_version be "2.0".
 
 # Probe the compiler once: child processes may be unavailable (Windows
 # build) and POR_API_DISABLE_EXEC turns the job endpoints off for tests.
@@ -87,6 +91,83 @@ rescue e as Error
   nil.
 end
 let no_params as List[Any] be [].
+
+# JSON request bodies are objects. App.ctx_json is intentionally a typed
+# framework helper; this boundary check gives malformed JSON values a
+# consistent 400 response instead of a type-error/500.
+function request_json(ctx as Map[Any, Any]) as Map[Any, Any]
+  # App.build_context converts JSON null and an absent body to {}.  Inspect
+  # non-empty raw JSON before using that normalized value, otherwise an
+  # optional-body route such as /api/lsp/sync silently accepts null.  Keep
+  # the legacy zero-length-body-as-{} behavior for v1 compatibility.
+  let raw as Text be to_text(ctx["body"]).
+  let ctype as Text be Strings.lower(Web.header_value(ctx["headers"], "content-type")).
+  if Strings.contains(ctype, "json") and Strings.length(raw) > 0 then
+    if not JSON.is_valid(raw) then
+      App.fail("fault", "request body is not valid JSON").
+    end
+    let raw_value as Any be JSON.decode(raw).
+    if type_of(raw_value) != "Map" then
+      App.fail("fault", "request body must be a JSON object").
+    end
+  end
+  let value as Any be ctx["json"].
+  if type_of(value) != "Map" then
+    App.fail("fault", "request body must be a JSON object").
+  end
+  let data as Map[Any, Any] be value.
+  return data.
+end
+
+function validate_semantic_data(data as Map[Any, Any]) as Void
+  let msg be sem.validate_v2(data).
+  if Strings.length(msg) > 0 then
+    App.fail("validation", JSON.encode({"request": msg})).
+  end
+end
+
+function validate_semantic_sync(data as Map[Any, Any]) as Void
+  let msg be sem.validate_sync(data).
+  if Strings.length(msg) > 0 then
+    App.fail("validation", JSON.encode({"request": msg})).
+  end
+end
+
+# App's generic int rule also accepts integer-like text and Num values for
+# form clients. Normalize those values once so every endpoint, including
+# the native semantic bridge, sees the same Int coordinates. Fractional
+# values and negative coordinates are validation errors, not silent 0s.
+function normalize_position(data as Map[Any, Any]) as Void
+  let has_line be Web.has_key(data, "line").
+  let has_col be Web.has_key(data, "col").
+  if not has_line and not has_col then
+    return.
+  end
+  if not has_line then
+    App.fail("validation", JSON.encode({"line": "is required"})).
+  end
+  if not has_col then
+    App.fail("validation", JSON.encode({"col": "is required"})).
+  end
+  attempt
+    set data["line"] to to_int(to_text(data["line"])).
+  rescue e as Error
+    App.fail("validation", JSON.encode({"line": "must be an integer"})).
+  end
+  let ln as Int be data["line"].
+  if ln < 0 then
+    App.fail("validation", JSON.encode({"line": "must be at least 0"})).
+  end
+  attempt
+    set data["col"] to to_int(to_text(data["col"])).
+  rescue e as Error
+    App.fail("validation", JSON.encode({"col": "must be an integer"})).
+  end
+  let cv as Int be data["col"].
+  if cv < 0 then
+    App.fail("validation", JSON.encode({"col": "must be at least 0"})).
+  end
+end
 
 # Run one compiler job against `source`: writes a scratch file, execs
 # `por <kind> <file>` with a timeout, returns the captured result.
@@ -301,12 +382,32 @@ function exec_disabled() as WebResponse
   return envelope.error(501, "unsupported", "compiler endpoints are disabled in this server").
 end
 
+# A caller-supplied timeout is not a hint: reject wrong types and values
+# outside the documented 100..server-cap range instead of silently running
+# with a different timeout.
+function requested_timeout(body as Map[Any, Any]) as Int
+  if not Web.has_key(body, "timeout_ms") then
+    return run_timeout.
+  end
+  if type_of(body["timeout_ms"]) != "Int" then
+    App.fail("validation", JSON.encode({"timeout_ms": "must be an integer"})).
+  end
+  let value as Int be body["timeout_ms"].
+  if value < 100 or value > run_timeout then
+    App.fail("validation", JSON.encode({
+      "timeout_ms": "must be between 100 and " + to_text(run_timeout)
+    })).
+  end
+  return value.
+end
+
 App.get(app, "/api/health", function(ctx as Map[Any, Any]) as Any
   return envelope.ok(200, {"status": "up"}).
 end).
 
 App.get(app, "/api/version", function(ctx as Map[Any, Any]) as Any
-  return envelope.ok(200, {"language": "pooria", "version": runtime_version, "api": "1"}).
+  return envelope.ok(200, {"language": "pooria", "version": runtime_version,
+                           "api": "1", "contract_version": api_contract_version}).
 end).
 
 App.get(app, "/api/modules", function(ctx as Map[Any, Any]) as Any
@@ -325,7 +426,7 @@ App.get(app, "/api/programs", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/programs", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {
     "name": ["required", "text", "maxlen:80"],
     "source": ["required", "text", "maxlen:200000"]
@@ -348,8 +449,8 @@ end).
 App.put(app, "/api/programs/:id", function(ctx as Map[Any, Any]) as Any
   let id be path_id(ctx).
   let cur be find_program(id).
-  let data be App.ctx_json(ctx).
-  if len(data) == 0 then
+  let data be request_json(ctx).
+  if not Web.has_key(data, "name") and not Web.has_key(data, "source") then
     App.fail("fault", "request body must update at least one of: name, source").
   end
   # Absent keys keep the stored value; present keys (even null) are
@@ -390,16 +491,8 @@ App.post(app, "/api/programs/:id/run", function(ctx as Map[Any, Any]) as Any
   if not require_exec() then
     return exec_disabled().
   end
-  let body be App.ctx_json(ctx).
-  let eff_timeout be run_timeout.
-  if Web.has_key(body, "timeout_ms") then
-    if type_of(body["timeout_ms"]) == "Int" then
-      let ti as Int be body["timeout_ms"].
-      if ti >= 100 and ti <= run_timeout then
-        set eff_timeout to ti.
-      end
-    end
-  end
+  let body be request_json(ctx).
+  let eff_timeout be requested_timeout(body).
   let res be compile_job("run", to_text(p["source"]), eff_timeout).
   let flag be 0.
   if res["timed_out"] == true then
@@ -450,7 +543,7 @@ App.get(app, "/api/programs/:id/runs", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/check", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
   if not require_exec() then
     return exec_disabled().
@@ -470,14 +563,14 @@ end).
 
 function pos_rules() as Map[Any, Any]
   return {"source": ["required", "text", "maxlen:200000"],
-          "line": ["required", "int", "min:0"],
-          "col": ["required", "int", "min:0"]}.
+          "line": ["required", "int"],
+          "col": ["required", "int"]}.
 end
 
 App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
   return envelope.ok(200, {
     "api": "1",
-    "contract_version": "2.0",
+    "contract_version": api_contract_version,
     "language": {"name": "pooria", "version": runtime_version},
     "coordinates": {"position_encoding": "utf-8-bytes",
                     "line_base": 0, "col_base": 0},
@@ -494,7 +587,7 @@ App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
       "codeAction": {"endpoint": "/api/code_actions", "method": "POST"},
       "workspaceSymbol": {"endpoint": "/api/symbols/search", "method": "GET"},
       "client_side": ["semanticTokens", "documentHighlight", "foldingRange",
-                      "inlayHints", "crossFileReferences"]
+                      "inlayHints"]
     },
     "semantic": {
       "engine": "pooria-ast-sema",
@@ -508,7 +601,7 @@ App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
       "notes": [
         "ranges are 0-based LSP ranges over UTF-8 byte columns",
         "symbol ids: <uri>#<container>#<kind>#<name>#<ordinal>",
-        "analysis is version-keyed: sessions and results are reused while document content holds",
+        "analysis is version-keyed: sessions and results are reused while document URIs, content, and versions hold",
         "signatureHelp, code_actions and symbol search remain document-structural",
         "import completion lists module names (module discovery is not semantic)"
       ]
@@ -517,9 +610,19 @@ App.get(app, "/api/capabilities", function(ctx as Map[Any, Any]) as Any
     "prelude": lsp.prelude_entries(),
     "builtin_types": lsp.builtin_types(),
     "limits": {"source_max_chars": 200000, "completion_items_max": 200,
-               "search_results_max": 100,
+               "search_results_max": 100, "documents_max": 128,
                "references_scope": "all synced documents",
-               "resolution": "semantic (compiler AST + scope analysis)"}
+               "resolution": "semantic (compiler AST + scope analysis)",
+               "structural_endpoints": ["signatureHelp", "codeAction",
+                                        "workspaceSymbol", "use completion"],
+               "limitations": [
+                 "record-literal field names are not position-indexed",
+                 "dynamic Any/Error receivers have limited member resolution",
+                 "bare use Name. module rename is refused",
+                 "rename is refused while same-name occurrences are unresolved",
+                 "signatureHelp, codeAction and workspaceSymbol are structural",
+                 "use-line module completion is structural"
+               ]}
   }).
 end).
 
@@ -527,7 +630,8 @@ end).
 # analysis. Body: {root?, documents?: [{uri, text, version?}], remove?:
 # [uri]}. Returns the active versions.
 App.post(app, "/api/lsp/sync", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
+  validate_semantic_sync(data).
   let req as Map[Any, Any] be {"op": "sync"}.
   if Collections.has(data, "root") then
     set req["root"] to to_text(data["root"]).
@@ -548,8 +652,10 @@ App.post(app, "/api/lsp/sync", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/completion", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, pos_rules()).
+  normalize_position(data).
+  validate_semantic_data(data).
   let source be to_text(data["source"]).
   let ln be to_int(to_text(data["line"])).
   let col be to_int(to_text(data["col"])).
@@ -577,8 +683,10 @@ App.post(app, "/api/completion", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/hover", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, pos_rules()).
+  normalize_position(data).
+  validate_semantic_data(data).
   let req be sem.pos_req(data, "hover").
   let r be sem.call(req).
   if not sem.ok_field(r) then
@@ -590,15 +698,19 @@ App.post(app, "/api/hover", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/signature", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, pos_rules()).
+  normalize_position(data).
+  validate_semantic_data(data).
   return envelope.ok(200, lsp.signature_help(stdlib_cache, to_text(data["source"]),
                                              data["line"], data["col"])).
 end).
 
 App.post(app, "/api/symbols", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
+  validate_semantic_data(data).
+  normalize_position(data).
   let r be sem.call(sem.pos_req(data, "symbols")).
   if not sem.ok_field(r) then
     App.fail("fault", sem.err_text(r)).
@@ -607,8 +719,10 @@ App.post(app, "/api/symbols", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/definition", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, pos_rules()).
+  normalize_position(data).
+  validate_semantic_data(data).
   let req be sem.pos_req(data, "definition").
   let r be sem.call(req).
   if not sem.ok_field(r) then
@@ -619,8 +733,10 @@ App.post(app, "/api/definition", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/references", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, pos_rules()).
+  normalize_position(data).
+  validate_semantic_data(data).
   let r be sem.call(sem.pos_req(data, "references")).
   if not sem.ok_field(r) then
     App.fail("fault", sem.err_text(r)).
@@ -629,11 +745,13 @@ App.post(app, "/api/references", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/rename", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"],
-                              "line": ["required", "int", "min:0"],
-                              "col": ["required", "int", "min:0"],
+                              "line": ["required", "int"],
+                              "col": ["required", "int"],
                               "new_name": ["required", "text", "maxlen:64"]}).
+  normalize_position(data).
+  validate_semantic_data(data).
   let r be sem.call(sem.pos_req(data, "rename")).
   if not sem.ok_field(r) then
     App.fail("fault", sem.err_text(r)).
@@ -646,7 +764,7 @@ App.post(app, "/api/rename", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/format", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
   if not require_exec() then
     return exec_disabled().
@@ -657,8 +775,9 @@ App.post(app, "/api/format", function(ctx as Map[Any, Any]) as Any
 end).
 
 App.post(app, "/api/code_actions", function(ctx as Map[Any, Any]) as Any
-  let data be App.ctx_json(ctx).
+  let data be request_json(ctx).
   App.validate_or_fail(data, {"source": ["required", "text", "maxlen:200000"]}).
+  validate_semantic_data(data).
   let diags be [].
   if Web.has_key(data, "diagnostics") then
     if type_of(data["diagnostics"]) != "List" then

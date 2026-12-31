@@ -14,6 +14,7 @@
 use Web.
 use App.
 use Strings.
+use JSON.
 
 # Success envelope with an explicit HTTP status (200, 201).
 function ok(status as Int, data as Any) as WebResponse
@@ -33,16 +34,28 @@ end
 # Map a raised Error to an envelope. Codes follow the framework kinds:
 # json/fault -> 400 bad_request, validation -> 422 validation,
 # not_found/conflict/... keep their kind, 5xx never leaks messages.
+# Validation field maps are exposed additively as error.fields.
 function errors() as Func
   return function(e as Error, req as WebRequest) as Any
     let kind be App.error_kind(e).
     let status be App.status_of(kind).
     let code be kind.
     if kind == "json" or kind == "fault" then
+      set status to 400.
       set code to "bad_request".
     end
     if status >= 500 then
       return error(status, "internal", "internal server error").
+    end
+    # App validation faults carry a JSON field map in their message. Keep
+    # the v1 code/message shape and expose that map additively as fields.
+    if kind == "validation" then
+      let parsed as Any be JSON.decode_or(App.error_message(e), nil).
+      if type_of(parsed) == "Map" then
+        return Web.json(status, {"ok": false, "error": {
+          "code": code, "message": App.error_message(e), "fields": parsed
+        }}).
+      end
     end
     return error(status, code, App.error_message(e)).
   end.

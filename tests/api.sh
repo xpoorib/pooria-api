@@ -205,7 +205,7 @@ SRV_A=$(start_server "$PORT_A" "$TMP/a.db")
 A="http://127.0.0.1:$PORT_A"
 
 get_check "health" "$A/api/health" 200 '"ok":true' '"status":"up"'
-get_check "version" "$A/api/version" 200 '"language":"pooria"' '"version":"0.1.0"'
+get_check "version" "$A/api/version" 200 '"language":"pooria"' '"version":"0.1.0"' '"api":"1"' '"contract_version":"2.0"'
 modules_body=$(curl -s "$A/api/modules")
 modules_n=$(printf '%s' "$modules_body" | grep -o '"source":"lib/' | wc -l | tr -d '[:space:]')
 if [ "$modules_n" = 16 ]; then pass=$((pass+1)); else
@@ -215,8 +215,10 @@ case "$modules_body" in
   *) echo "FAIL modules: missing App.status_of entry"; fail=$((fail+1)) ;;
 esac
 
-post_check "create missing source" "$A/api/programs" '{"name":"x"}' 422 '"code":"validation"'
+post_check "create missing source" "$A/api/programs" '{"name":"x"}' 422 \
+  '"code":"validation"' '"fields"' 'source is required'
 post_check "create bad json" "$A/api/programs" '{bad json' 400 '"code":"bad_request"'
+post_check "create non-object json" "$A/api/programs" '[]' 400 '"code":"bad_request"' 'request body must be a JSON object'
 post_check "create ok" "$A/api/programs" \
   '{"name":"hello","source":"print(\"hello from the api\")."}' 201 \
   '"ok":true' '"id":1' '"name":"hello"'
@@ -228,6 +230,8 @@ code=$(curl -s -o "$TMP/http.out" -w '%{http_code}' -X POST "$A/api/health")
 if [ "$code" = 405 ]; then pass=$((pass+1)); else
   echo "FAIL post health: HTTP $code, want 405"; fail=$((fail+1)); fi
 put_check "put empty body" "$A/api/programs/1" '{}' 400 '"code":"bad_request"'
+put_check "put unrelated fields" "$A/api/programs/1" '{"unrelated":true}' 400 \
+  '"code":"bad_request"' 'must update at least one'
 put_check "put rename keeps source" "$A/api/programs/1" '{"name":"hello2"}' 200 \
   '"name":"hello2"' 'hello from the api'
 put_check "put explicit null" "$A/api/programs/1" '{"name":null}' 422 '"code":"validation"'
@@ -247,6 +251,12 @@ post_check "create spinner" "$A/api/programs" \
   '{"name":"spin","source":"use Time.\nwhile true do\n  Time.sleep(50).\nend"}' 201 '"id":2'
 post_check "run timeout" "$A/api/programs/2/run" '{"timeout_ms":500}' 200 \
   '"timed_out":true' '"exit_code":-1'
+post_check "run timeout wrong type" "$A/api/programs/2/run" '{"timeout_ms":"500"}' 422 \
+  '"code":"validation"' 'must be an integer'
+post_check "run timeout below range" "$A/api/programs/2/run" '{"timeout_ms":50}' 422 \
+  '"code":"validation"' 'must be between 100'
+post_check "run timeout above cap" "$A/api/programs/2/run" '{"timeout_ms":20000}' 422 \
+  '"code":"validation"' 'must be between 100'
 
 get_check "list has both" "$A/api/programs" 200 '"name":"hello2"' '"name":"spin"'
 del_check "delete program" "$A/api/programs/1" 204
@@ -303,6 +313,16 @@ post_check "completion missing col" "$L/api/completion" '{"source":"x","line":0}
   '"code":"validation"'
 post_check "completion negative line" "$L/api/completion" \
   '{"source":"x","line":-1,"col":0}' 422 '"code":"validation"'
+post_check "hover integer-like position" "$L/api/hover" \
+  '{"source":"print(1).","line":"0","col":"0"}' 200 '"found":true'
+post_check "signature integer-like position" "$L/api/signature" \
+  '{"source":"print(1).","line":"0","col":"0"}' 200 '"found":false'
+post_check "hover fractional position" "$L/api/hover" \
+  '{"source":"print(1).","line":0.5,"col":0}' 422 \
+  '"code":"validation"' '"fields"' 'must be an integer'
+post_check "signature negative position" "$L/api/signature" \
+  '{"source":"print(1).","line":-1,"col":0}' 422 \
+  '"code":"validation"' '"fields"' 'must be at least 0'
 
 post_check "hover stdlib" "$L/api/hover" \
   '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
@@ -383,6 +403,10 @@ post_check "code action no diagnostics" "$L/api/code_actions" \
   '{"source":"print(1).","diagnostics":[]}' 200 '"actions":[]'
 post_check "code action bad diagnostics" "$L/api/code_actions" \
   '{"source":"print(1).","diagnostics":"x"}' 400 '"code":"bad_request"'
+post_check "signature invalid v2 uri" "$L/api/signature" \
+  '{"source":"print(1).","line":0,"col":0,"uri":123}' 422 '"code":"validation"'
+post_check "code action invalid v2 documents" "$L/api/code_actions" \
+  '{"source":"print(1).","documents":"x"}' 422 '"code":"validation"'
 
 get_check "modules carry doc and line" "$L/api/modules" 200 '"doc"' '"line":'
 
@@ -415,11 +439,44 @@ post_check "sync documents" "$S/api/lsp/sync" \
   '{"root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]}' 200 \
   '"docs":2' '"file:///w/a.por":1' '"file:///w/b.por":1'
 
+post_check "sync non-object json" "$S/api/lsp/sync" '[]' 400 \
+  '"code":"bad_request"' 'request body must be a JSON object'
+post_check "sync null json" "$S/api/lsp/sync" 'null' 400 \
+  '"code":"bad_request"' 'request body must be a JSON object'
+post_check "sync empty json body compatibility" "$S/api/lsp/sync" '' 200 \
+  '"docs":2'
+post_check "sync malformed documents" "$S/api/lsp/sync" '{"documents":"x"}' 422 \
+  '"code":"validation"' 'documents must be a list'
+post_check "sync malformed document" "$S/api/lsp/sync" '{"documents":[{}]}' 422 \
+  '"code":"validation"' 'document uri is required'
+post_check "sync malformed remove" "$S/api/lsp/sync" '{"remove":"x"}' 422 \
+  '"code":"validation"' 'remove must be a list'
+post_check "hover invalid uri type" "$S/api/hover" \
+  '{"source":"print(1).","line":0,"col":0,"uri":123}' 422 '"code":"validation"'
+post_check "hover invalid documents" "$S/api/hover" \
+  '{"source":"print(1).","line":0,"col":0,"documents":"x"}' 422 '"code":"validation"'
+
+# A document URI must never be able to write outside the native scratch
+# directory. The target is unique to this test process and is checked
+# explicitly, not merely inferred from the HTTP status.
+ESCAPE="/tmp/pooria-api-test-escape-$$.por"
+rm -f "$ESCAPE"
+ESCAPE_BODY=$(printf '{"root":"","documents":[{"uri":"file:///../../tmp/pooria-api-test-escape-%s.por","text":"print(99).","version":1}]}' "$$")
+post_check "semantic rejects traversal uri" "$S/api/lsp/sync" "$ESCAPE_BODY" 400 \
+  '"code":"bad_request"' 'unsafe or too long document uri'
+if [ ! -e "$ESCAPE" ]; then
+  pass=$((pass+1))
+else
+  echo "FAIL semantic traversal uri wrote $ESCAPE"
+  fail=$((fail+1))
+fi
+rm -f "$ESCAPE"
+
 post_check "semantic cross-file definition" "$S/api/definition" \
   '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///w/a.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":2,"col":12}' 200 \
   '"found":true' '"uri":"file:///w/b.por"' '"line":0' '"kind":"function"' \
   '"id":"file:///w/b.por##function#greet#0"' '"engine":"sema"' \
-  '"signature":"greet(n as Text) as Text"' '"range"'
+  '"signature":"greet(n as Text) as Text"' '"range"' '"file:///w/a.por":1'
 
 post_check "semantic cross-file references" "$S/api/references" \
   '{"source":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","uri":"file:///w/b.por","root":"/w","documents":[{"uri":"file:///w/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///w/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}],"line":0,"col":9}' 200 \
@@ -459,10 +516,30 @@ post_check "semantic symbols stable ids" "$S/api/symbols" \
   '{"source":"function f() as Int\n  return 1.\nend\nfunction f2() as Int\n  return 2.\nend"}' 200 \
   '"id":"<inline>##function#f#0"' '"id":"<inline>##function#f2#0"' \
   '"start":{"col":9,"line":0}' '"end":{"col":10,"line":0}'
+post_check "symbols invalid optional position" "$S/api/symbols" \
+  '{"source":"print(1).","line":"bad","col":0}' 422 '"code":"validation"'
 
 post_check "semantic member hover stdlib" "$S/api/hover" \
   '{"source":"use Strings.\nlet x be Strings.split(\"a\", \"b\").","line":1,"col":18}' 200 \
   '"id":"std:Strings##function#split#0"' '"engine":"sema"'
+
+# A sync of another document must invalidate an identical cached query.
+# The entry document stays byte-identical; only b.por changes.
+post_check "semantic cache workspace sync" "$S/api/lsp/sync" \
+  '{"root":"/cache","documents":[{"uri":"file:///cache/a.por","text":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","version":1},{"uri":"file:///cache/b.por","text":"function greet(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":1}]}' 200 \
+  '"file:///cache/a.por":1' '"file:///cache/b.por":1'
+post_check "semantic cache initial definition" "$S/api/definition" \
+  '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///cache/a.por","root":"/cache","line":2,"col":12}' 200 \
+  '"found":true' '"cached":false' '"file:///cache/a.por":1'
+post_check "semantic cache repeated definition" "$S/api/definition" \
+  '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///cache/a.por","root":"/cache","line":2,"col":12}' 200 \
+  '"found":true' '"cached":true'
+post_check "semantic cache target update" "$S/api/lsp/sync" \
+  '{"documents":[{"uri":"file:///cache/b.por","text":"function welcome(n as Text) as Text\n  return \"hello \" + n.\nend\n","version":2}]}' 200 \
+  '"file:///cache/b.por":2'
+post_check "semantic cache invalidated by sync" "$S/api/definition" \
+  '{"source":"use \"b.por\".\nfunction run_it() as Text\n  return b.greet(\"hi\").\nend\n","uri":"file:///cache/a.por","root":"/cache","line":2,"col":12}' 200 \
+  '"found":false' '"cached":false'
 
 wait_or_kill "$SRV_S" 20
 

@@ -131,12 +131,18 @@ Reference: **[docs/STDLIB.md](docs/STDLIB.md)** (all modules),
 | SDK commands | ✅ `por dev/serve/docs/doctor/db/lint/clean` (+ `add` alias) — docs/SDK.md |
 | CLI (`por`) + REPL | ✅ |
 | Package manager | ✅ `init/install/remove/update/list/search/info/verify/publish/validate`, lockfile, SHA-256 integrity, offline cache, local+remote registries |
-| POORIA Language API | ✅ REST service dedicated to the language — POORIA client → HTTP → SQLite, plus `por check`/`por run`/`por docs` jobs (`api/`) — docs/API-SERVICE.md |
-| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 41 API checks + 5 native `por test` suites + PooriaDB guards; 8-target fuzz smoke |
+| POORIA Language API | ✅ REST service for language work — POORIA client → HTTP → SQLite, plus `por check`/`por run`/`por docs`/`por fmt` jobs and semantic analysis (`api/`) — docs/API-SERVICE.md |
+| Automated tests | ✅ 496 language unit + 195 package unit checks; 50 integration + 69 package-manager E2E + 12 examples + 36 ecosystem + 129 API checks + 5 native `por test` suites + PooriaDB guards; 8-target fuzz smoke |
 | Platforms | ✅ Linux (Ubuntu) + Windows (MSYS2 UCRT64/MinGW-w64) — both green in CI on every push; macOS expected (POSIX paths) but untested; MSVC not supported |
 | VS Code extension | ✅ syntax grammar, diagnostics, completion, hover, go-to-definition/references, snippets — 89 tests, own CI job |
 | Standalone LSP (`por lsp`), debugger | ❌ not yet (see ROADMAP.md) |
 | Self-hosting | ❌ not yet (staged plan in ROADMAP.md — never claimed before demonstrated) |
+
+**Repository boundary:** this is the ecosystem distribution, so the API
+service ships with the compiler/runtime, standard library, package manager,
+and editor tooling it uses. It is not a thin wrapper around
+`pooria-language`; the API documentation explains the overlap and the
+recommended long-term separation without removing required components.
 
 ## Examples
 

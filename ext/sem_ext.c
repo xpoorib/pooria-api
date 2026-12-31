@@ -54,6 +54,7 @@
 #define SEM_API 2
 #define SEM_MAX_DOCS 128
 #define SEM_RING 16
+#define SEM_PATH_MAX 1200
 
 typedef struct {
   char *uri;
@@ -107,8 +108,9 @@ static void sem_dirname(const char *path, char *out, size_t outsz) {
   out[n] = 0;
 }
 
-static void sem_mkdir_p(const char *path) {
-  char buf[1200];
+static int sem_mkdir_p(const char *path) {
+  char buf[SEM_PATH_MAX];
+  if (strlen(path) >= sizeof buf) return -1;
   snprintf(buf, sizeof buf, "%s", path);
   for (char *p = buf + 1; *p; p++) {
     if (*p == '/') {
@@ -118,18 +120,21 @@ static void sem_mkdir_p(const char *path) {
     }
   }
   SEM_MKDIR(buf);
+  return 0;
 }
 
-static void sem_scratch_init(void) {
-  if (g_scratch_ready) return;
+static int sem_scratch_init(void) {
+  if (g_scratch_ready) return 0;
   const char *tmp = getenv("TMPDIR");
   if (!tmp || !*tmp) tmp = getenv("TEMP");
   if (!tmp || !*tmp) tmp = getenv("TMP");
   if (!tmp || !*tmp) tmp = "/tmp";
-  snprintf(g_scratch, sizeof g_scratch, "%s/por-sem-%d", tmp,
-           (int)SEM_GETPID());
-  sem_mkdir_p(g_scratch);
+  int n = snprintf(g_scratch, sizeof g_scratch, "%s/por-sem-%d", tmp,
+                   (int)SEM_GETPID());
+  if (n < 0 || (size_t)n >= sizeof g_scratch) return -1;
+  if (sem_mkdir_p(g_scratch) != 0) return -1;
   g_scratch_ready = 1;
+  return 0;
 }
 
 /* ---- document store --------------------------------------------------- */
@@ -140,43 +145,94 @@ static SemDoc *doc_find(const char *uri) {
   return NULL;
 }
 
-/* Map a client uri to its scratch path (analysis key). */
-static void uri_to_path(const char *uri, char *out, size_t outsz) {
+/* Map a client uri to its scratch path (analysis key).
+ *
+ * The URI is untrusted input.  In particular, never allow a `..` path
+ * segment to escape g_scratch: the compiler needs relative imports, but
+ * the API must not turn a document URI into an arbitrary file write.
+ * Return -1 for an unsafe or unrepresentable URI. */
+static int uri_to_path(const char *uri, char *out, size_t outsz) {
   const char *p = uri;
   if (strncmp(p, "file://", 7) == 0) p += 7;
   const char *rel = p;
-  if (g_root[0] && strncmp(p, g_root, strlen(g_root)) == 0) {
-    rel = p + strlen(g_root);
-    while (*rel == '/' || *rel == '\\') rel++;
+  size_t root_len = strlen(g_root);
+  while (root_len > 0 &&
+         (g_root[root_len - 1] == '/' || g_root[root_len - 1] == '\\'))
+    root_len--;
+  if (root_len > 0 && strncmp(p, g_root, root_len) == 0) {
+    char boundary = p[root_len];
+    if (boundary == '\0' || boundary == '/' || boundary == '\\')
+      rel = p + root_len;
   }
   if (!*rel) rel = "untitled.pooria";
   while (*rel == '/' || *rel == '\\') rel++;
-  /* sanitize drive letters / separators into portable file names */
+
+  /* Reject parent traversal in either portable or Windows separators.
+   * Ordinary dots (including `.pooria` and legacy `.por` suffixes) remain untouched. */
+  const char *segment = rel;
+  for (const char *q = rel;; q++) {
+    if (*q == '/' || *q == '\\' || *q == '\0') {
+      if (q - segment == 2 && segment[0] == '.' && segment[1] == '.')
+        return -1;
+      if (*q == '\0') break;
+      segment = q + 1;
+    }
+  }
+
+  /* Sanitize drive letters / separators into portable file names.  Do
+   * not silently truncate: truncation can make two documents collide. */
   char clean[900];
   size_t j = 0;
-  for (size_t i = 0; rel[i] && j + 1 < sizeof clean; i++)
+  for (size_t i = 0; rel[i]; i++) {
+    if (j + 1 >= sizeof clean) return -1;
     clean[j++] = (rel[i] == ':' || rel[i] == '\\') ? '_' : rel[i];
+  }
   clean[j] = 0;
-  snprintf(out, outsz, "%s/%s", g_scratch, clean);
+  int n = snprintf(out, outsz, "%s/%s", g_scratch, clean);
+  if (n < 0 || (size_t)n >= outsz || (size_t)n >= SEM_PATH_MAX) return -1;
+  return 0;
 }
 
-static void write_scratch(const SemDoc *d) {
-  char dir[1200];
+static int write_scratch(const SemDoc *d) {
+  char dir[SEM_PATH_MAX];
+  if (!d || !d->path || !d->text || strlen(d->path) >= sizeof dir) return -1;
   sem_dirname(d->path, dir, sizeof dir);
-  sem_mkdir_p(dir);
+  if (sem_mkdir_p(dir) != 0) return -1;
   FILE *f = fopen(d->path, "wb");
-  if (!f) return;
-  fwrite(d->text, 1, strlen(d->text), f);
-  fclose(f);
+  if (!f) return -1;
+  size_t len = strlen(d->text);
+  int ok = fwrite(d->text, 1, len, f) == len;
+  if (fclose(f) != 0) ok = 0;
+  return ok ? 0 : -1;
 }
 
 /* ---- session fingerprint & analysis ----------------------------------- */
 
+static void fp_bytes(unsigned long long *h, const void *data, size_t len) {
+  const unsigned char *p = (const unsigned char *)data;
+  for (size_t i = 0; i < len; i++) {
+    *h ^= p[i];
+    *h *= 1099511628211ULL;
+  }
+}
+
+static void fp_u64(unsigned long long *h, unsigned long long value) {
+  fp_bytes(h, &value, sizeof value);
+}
+
+static void fp_text(unsigned long long *h, const char *text) {
+  if (!text) text = "";
+  size_t len = strlen(text);
+  /* Length prefixes keep field boundaries unambiguous. */
+  fp_u64(h, (unsigned long long)len);
+  fp_bytes(h, text, len);
+}
+
 static void build_fp(const char *entry_uri) {
-  /* entry uri + every document, sorted by uri for stability. The
-   * fingerprint hashes document CONTENT (FNV-1a) plus the client
-   * version, so identical text always reuses the session even when
-   * clients send fresh version numbers. */
+  /* Hash every field into a fixed-size fingerprint.  A concatenated
+   * string can truncate and silently omit later documents; those updates
+   * must never reuse an older CompileSession.  Sorting makes the hash
+   * independent of document insertion order. */
   SemDoc *sorted[SEM_MAX_DOCS];
   int n = g_ndocs;
   for (int i = 0; i < n; i++) sorted[i] = &g_docs[i];
@@ -189,16 +245,15 @@ static void build_fp(const char *entry_uri) {
     }
     sorted[j + 1] = x;
   }
-  int off = snprintf(g_fp, sizeof g_fp, "%s", entry_uri ? entry_uri : "");
-  for (int i = 0; i < n && off >= 0 && off < (int)sizeof g_fp - 2; i++) {
-    unsigned long long h = 1469598103934665603ULL;
-    for (const char *p = sorted[i]->text ? sorted[i]->text : ""; *p; p++) {
-      h ^= (unsigned char)*p;
-      h *= 1099511628211ULL;
-    }
-    off += snprintf(g_fp + off, sizeof g_fp - (size_t)off, "|%s#%ld#%llx",
-                    sorted[i]->uri, sorted[i]->version, h);
+  unsigned long long h = 14695981039346656037ULL;
+  fp_text(&h, entry_uri ? entry_uri : "");
+  fp_u64(&h, (unsigned long long)n);
+  for (int i = 0; i < n; i++) {
+    fp_text(&h, sorted[i]->uri);
+    fp_u64(&h, (unsigned long long)sorted[i]->version);
+    fp_text(&h, sorted[i]->text ? sorted[i]->text : "");
   }
+  snprintf(g_fp, sizeof g_fp, "%016llx", h);
 }
 
 static int module_loaded(CompileSession *cs, const char *path) {
@@ -230,7 +285,7 @@ static int analyze_all(const char *entry_uri, char *err, size_t errsz) {
       int is_entry = (d == entry);
       if ((pass == 0) != is_entry) continue;
       if (module_loaded(&g_cs, d->path)) continue;
-      char dir[1200];
+      char dir[SEM_PATH_MAX];
       sem_dirname(d->path, dir, sizeof dir);
       cs_analyze_string(&g_cs, d->path, d->text, dir);
     }
@@ -287,6 +342,16 @@ static void ring_store(const char *key, const char *resp) {
   e->resp = sem_strdup(resp);
 }
 
+static void ring_clear(void) {
+  for (int i = 0; i < SEM_RING; i++) {
+    free(g_ring[i].key);
+    free(g_ring[i].resp);
+    g_ring[i].key = NULL;
+    g_ring[i].resp = NULL;
+  }
+  g_ring_at = 0;
+}
+
 /* ---- request handling ------------------------------------------------- */
 
 static Json *err_json(const char *op, const char *msg) {
@@ -312,38 +377,108 @@ static Json *obj_steal(Json *o, const char *key) {
   return NULL;
 }
 
-static void apply_doc_updates(Json *j) {
+static int update_error(char *err, size_t errsz, const char *message) {
+  snprintf(err, errsz, "%s", message);
+  return -1;
+}
+
+/* Validate the complete update before changing the document store.  The
+ * POORIA routes provide friendly structural 422 responses; this native-side
+ * validation also protects direct sem_request callers and unsafe paths. */
+static int apply_doc_updates(Json *j, char *err, size_t errsz, int *changed) {
+  *changed = 0;
   Json *docs = json_obj_get(j, "documents");
-  if (docs && docs->kind == JSON_ARR) {
-    for (int i = 0; i < docs->u.arr.len && g_ndocs < SEM_MAX_DOCS; i++) {
+  if (docs) {
+    if (docs->kind != JSON_ARR)
+      return update_error(err, errsz, "documents must be an array");
+    int prospective = g_ndocs;
+    for (int i = 0; i < docs->u.arr.len; i++) {
       Json *d = docs->u.arr.items[i];
-      if (!d || d->kind != JSON_OBJ) continue;
+      if (!d || d->kind != JSON_OBJ)
+        return update_error(err, errsz, "each document must be an object");
       const char *uri = json_get_str(d, "uri", NULL);
       const char *text = json_get_str(d, "text", NULL);
-      if (!uri || !text) continue;
-      long version = (long)json_get_num(d, "version", 0);
-      SemDoc *slot = doc_find(uri);
+      if (!uri || !*uri || !text)
+        return update_error(err, errsz, "document uri and text are required");
+      Json *version = json_obj_get(d, "version");
+      if (version && version->kind != JSON_NUM)
+        return update_error(err, errsz, "document version must be a number");
+      if (!doc_find(uri)) prospective++;
+      if (prospective > SEM_MAX_DOCS)
+        return update_error(err, errsz, "too many synced documents");
       size_t pathsz = strlen(uri) + strlen(g_scratch) + 64;
-      if (!slot) {
-        slot = &g_docs[g_ndocs++];
-        slot->uri = sem_strdup(uri);
-        slot->path = malloc(pathsz);
-        if (!slot->path) abort();
-        slot->text = NULL;
-        slot->version = 0;
+      char *path = malloc(pathsz);
+      if (!path) return update_error(err, errsz, "out of memory");
+      int rc = uri_to_path(uri, path, pathsz);
+      free(path);
+      if (rc != 0) {
+        snprintf(err, errsz, "unsafe or too long document uri: %s", uri);
+        return -1;
       }
-      free(slot->text);
-      slot->text = sem_strdup(text);
-      slot->version = version;
-      uri_to_path(uri, slot->path, pathsz);
-      write_scratch(slot);
     }
   }
   Json *rm = json_obj_get(j, "remove");
-  if (rm && rm->kind == JSON_ARR) {
+  if (rm) {
+    if (rm->kind != JSON_ARR)
+      return update_error(err, errsz, "remove must be an array");
     for (int i = 0; i < rm->u.arr.len; i++) {
       Json *e = rm->u.arr.items[i];
-      if (!e || e->kind != JSON_STR) continue;
+      if (!e || e->kind != JSON_STR || !e->u.str || !*e->u.str)
+        return update_error(err, errsz, "remove entries must be non-empty strings");
+    }
+  }
+
+  if (docs) {
+    for (int i = 0; i < docs->u.arr.len; i++) {
+      Json *d = docs->u.arr.items[i];
+      const char *uri = json_get_str(d, "uri", NULL);
+      const char *text = json_get_str(d, "text", NULL);
+      Json *version_value = json_obj_get(d, "version");
+      long version = version_value ? (long)json_get_num(d, "version", 0) : 0;
+      SemDoc *slot = doc_find(uri);
+      int is_new = slot == NULL;
+      if (is_new && g_ndocs >= SEM_MAX_DOCS)
+        return update_error(err, errsz, "too many synced documents");
+
+      size_t pathsz = strlen(uri) + strlen(g_scratch) + 64;
+      char *path = malloc(pathsz);
+      if (!path) return update_error(err, errsz, "out of memory");
+      if (uri_to_path(uri, path, pathsz) != 0) {
+        free(path);
+        return update_error(err, errsz, "could not map document uri");
+      }
+      char *new_text = sem_strdup(text);
+      SemDoc candidate;
+      candidate.uri = is_new ? sem_strdup(uri) : slot->uri;
+      candidate.path = path;
+      candidate.text = new_text;
+      /* An omitted version preserves an existing document's version;
+       * new documents default to 0 and explicit versions always win. */
+      candidate.version = (!is_new && !version_value) ? slot->version : version;
+      if (write_scratch(&candidate) != 0) {
+        if (is_new) free(candidate.uri);
+        free(path);
+        free(new_text);
+        return update_error(err, errsz, "could not write synced document");
+      }
+
+      if (is_new || !slot->text || strcmp(slot->text, text) != 0 ||
+          (version_value && slot->version != version))
+        *changed = 1;
+      if (is_new) {
+        g_docs[g_ndocs++] = candidate;
+      } else {
+        free(slot->path);
+        free(slot->text);
+        slot->path = path;
+        slot->text = new_text;
+        slot->version = candidate.version;
+      }
+    }
+  }
+  if (rm) {
+    for (int i = 0; i < rm->u.arr.len; i++) {
+      Json *e = rm->u.arr.items[i];
       for (int k = 0; k < g_ndocs; k++) {
         if (strcmp(g_docs[k].uri, e->u.str) != 0) continue;
         free(g_docs[k].uri);
@@ -351,9 +486,36 @@ static void apply_doc_updates(Json *j) {
         free(g_docs[k].text);
         g_docs[k] = g_docs[--g_ndocs];
         k--;
+        *changed = 1;
       }
     }
   }
+  return 0;
+}
+
+/* A workspace root is session state.  If it changes, existing documents
+ * need new scratch paths as well as new cache fingerprints. */
+static int remap_docs(char *err, size_t errsz) {
+  for (int i = 0; i < g_ndocs; i++) {
+    SemDoc *d = &g_docs[i];
+    size_t pathsz = strlen(d->uri) + strlen(g_scratch) + 64;
+    char *path = malloc(pathsz);
+    if (!path) return update_error(err, errsz, "out of memory");
+    if (uri_to_path(d->uri, path, pathsz) != 0) {
+      free(path);
+      snprintf(err, errsz, "unsafe or too long document uri: %s", d->uri);
+      return -1;
+    }
+    SemDoc candidate = *d;
+    candidate.path = path;
+    if (write_scratch(&candidate) != 0) {
+      free(path);
+      return update_error(err, errsz, "could not write synced document");
+    }
+    free(d->path);
+    d->path = path;
+  }
+  return 0;
 }
 
 static Json *handle_request(const char *req, int reqlen, const char *reqkey) {
@@ -366,7 +528,44 @@ static Json *handle_request(const char *req, int reqlen, const char *reqkey) {
   const char *op = json_get_str(j, "op", "");
   g_nqueries++;
 
-  /* result cache: exact request match (pure function of the input) */
+  char previous_root[1024];
+  snprintf(previous_root, sizeof previous_root, "%s", g_root);
+  Json *root_value = json_obj_get(j, "root");
+  if (root_value && root_value->kind != JSON_STR) {
+    json_free(j);
+    return err_json(op, "root must be a string");
+  }
+  const char *root = json_get_str(j, "root", NULL);
+  if (root && strlen(root) >= sizeof g_root) {
+    json_free(j);
+    return err_json(op, "root is too long");
+  }
+  int root_changed = 0;
+  if (root && strcmp(root, g_root) != 0) {
+    snprintf(g_root, sizeof g_root, "%s", root);
+    root_changed = 1;
+  }
+  int changed = 0;
+  char update_err[512];
+  if (apply_doc_updates(j, update_err, sizeof update_err, &changed) != 0 ||
+      (root_changed && remap_docs(update_err, sizeof update_err) != 0)) {
+    snprintf(g_root, sizeof g_root, "%s", previous_root);
+    /* Do not serve a result from a partially updated document set. */
+    ring_clear();
+    g_last_fp[0] = 0;
+    Json *error = err_json(op, update_err);
+    json_free(j);
+    return error;
+  }
+  if (changed || root_changed) {
+    ring_clear();
+    /* The fingerprint does not contain the root; force a rebuild when
+     * scratch paths changed even if document contents did not. */
+    if (root_changed) g_last_fp[0] = 0;
+  }
+
+  /* Result cache: exact request match, but only after applying the
+   * current document state.  A sync must never replay a pre-sync answer. */
   if (strcmp(op, "sync") != 0 && strcmp(op, "ping") != 0 &&
       strcmp(op, "stats") != 0) {
     char *hit = ring_lookup(reqkey);
@@ -383,10 +582,6 @@ static Json *handle_request(const char *req, int reqlen, const char *reqkey) {
       }
     }
   }
-
-  const char *root = json_get_str(j, "root", NULL);
-  if (root && *root) snprintf(g_root, sizeof g_root, "%s", root);
-  apply_doc_updates(j);
 
   Json *resp;
 
@@ -494,7 +689,11 @@ static Value n_sem_request(VM *vm, Value *a, int argc) {
     por_throw_msg(vm, "fault", "sem_request: out of memory");
     return val_nil();
   }
-  sem_scratch_init();
+  if (sem_scratch_init() != 0) {
+    free(req);
+    por_throw_msg(vm, "fault", "sem_request: scratch path is invalid");
+    return val_nil();
+  }
 
   Json *resp = handle_request(req, reqlen, req);
   char *out = json_dump(resp, 0);

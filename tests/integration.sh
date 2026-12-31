@@ -487,11 +487,20 @@ check "limit-block-nesting" 1 "(ignore)" $POR check "$TMP/deepblock.pooria"
 cp "$TMP/err" "$TMP/last.err"
 check "limit-block-nesting-msg" 0 "1" grep -c "nested too deeply" "$TMP/last.err"
 
-# --- import paths: ../ segments must not disable the .pooria fallback ------
+# --- import paths: ../ segments must not disable source fallback -----------
 mkdir -p "$TMP/pkg/lib" "$TMP/imp"
 printf 'function twice(n as Int) as Int\n  return n * 2.\nend\n' > "$TMP/pkg/lib/util.pooria"
 printf 'use "../pkg/lib/util".\nprint(util.twice(21)).\n' > "$TMP/imp/main.pooria"
-check "import-parent-por-ext" 0 "42" $POR run "$TMP/imp/main.pooria"
+check "import-parent-pooria-ext" 0 "42" $POR run "$TMP/imp/main.pooria"
+
+# Legacy .por modules remain importable, both by extensionless fallback and
+# by an explicit path, while new entry files use .pooria.
+mkdir -p "$TMP/legacy/lib" "$TMP/legacy/app"
+printf 'function twice(n as Int) as Int\n  return n * 2.\nend\n' > "$TMP/legacy/lib/util.por"
+printf 'use "../lib/util".\nprint(util.twice(21)).\n' > "$TMP/legacy/app/main.pooria"
+check "import-legacy-por-fallback" 0 "42" $POR run "$TMP/legacy/app/main.pooria"
+printf 'use "../lib/util.por".\nprint(util.twice(21)).\n' > "$TMP/legacy/app/explicit.pooria"
+check "import-explicit-legacy-por" 0 "42" $POR run "$TMP/legacy/app/explicit.pooria"
 
 # --- stdlib edge semantics (spec section 12) -----------------------------
 # Slice clamping, find/count edge cases, sort, higher-order functions,

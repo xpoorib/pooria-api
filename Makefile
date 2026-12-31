@@ -129,8 +129,8 @@ $(POORIADB_LIB): $(POORIADB_OBJS)
 	@mkdir -p build
 	ar rcs $@ $(POORIADB_OBJS)
 
-# embedded standard-library sources (generated from lib/*.pooria)
-src/stdlib_gen.c: lib/*.pooria tools/embed.py
+# embedded standard-library sources (generated from current and legacy lib sources)
+src/stdlib_gen.c: $(wildcard lib/*.pooria lib/*.por) tools/embed.py
 	$(PYTHON) tools/embed.py lib src/stdlib_gen.c
 
 src/stdlib_gen.h: src/stdlib_gen.c

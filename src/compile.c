@@ -307,17 +307,23 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
       }
     }
     file_text = read_file_or_null(cand, &src_name);
-    /* Decide ".pooria" fallback on the BASENAME: `../lib/util` contains dots
-     * from the parent segments but has no extension. */
+    /* Decide source-extension fallback on the BASENAME: `../lib/util`
+     * contains dots from the parent segments but has no extension. Prefer
+     * the current suffix, while retaining compatibility with .por files. */
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     if (!file_text && !strchr(base, '.')) {
-      /* try adding .pooria */
-      char *cand2 = por_alloc(strlen(cand) + 5);
-      snprintf(cand2, strlen(cand) + 5, "%s.pooria", cand);
-      file_text = read_file_or_null(cand2, &src_name);
-      if (file_text) { free(cand); cand = cand2; }
-      else free(cand2);
+      const char *extensions[] = {".pooria", ".por"};
+      for (size_t k = 0;
+           k < sizeof extensions / sizeof extensions[0] && !file_text; k++) {
+        size_t extlen = strlen(extensions[k]);
+        size_t cand2_sz = strlen(cand) + extlen + 1;
+        char *cand2 = por_alloc(cand2_sz);
+        snprintf(cand2, cand2_sz, "%s%s", cand, extensions[k]);
+        file_text = read_file_or_null(cand2, &src_name);
+        if (file_text) { free(cand); cand = cand2; }
+        else free(cand2);
+      }
     }
     if (!file_text) {
       diags_add(&cs->errs, NULL, line, col, "cannot load module \"%s\"", path);
@@ -358,7 +364,7 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
     return NULL;
   }
 
-  /* display name for path imports: basename without the .pooria suffix */
+  /* display name for path imports: basename without either source suffix */
   char display_buf[128];
   const char *display = name;
   if (path) {
@@ -366,7 +372,7 @@ static ModuleInfo *use_hook(void *ud, const char *name, const char *path,
     base = base ? base + 1 : (src_name ? src_name : path);
     snprintf(display_buf, sizeof display_buf, "%s", base);
     char *dot = strrchr(display_buf, '.');
-    if (dot && strcmp(dot, ".pooria") == 0) *dot = 0;
+    if (dot && (strcmp(dot, ".pooria") == 0 || strcmp(dot, ".por") == 0)) *dot = 0;
     display = display_buf;
   }
 
@@ -552,13 +558,13 @@ ModuleInfo *cs_analyze_string(CompileSession *cs, const char *name,
                               const char *source, const char *from_dir) {
   Source *src = own_source(cs, source_from_string(name, source));
   char *key = por_strdup(name);
-  /* display name: basename without the .pooria suffix (diagnostics feel) */
+  /* display name: basename without either source suffix (diagnostics feel) */
   char display_buf[256];
   const char *base = strrchr(name, '/');
   base = base ? base + 1 : name;
   snprintf(display_buf, sizeof display_buf, "%s", base);
   char *dot = strrchr(display_buf, '.');
-  if (dot && strcmp(dot, ".pooria") == 0) *dot = 0;
+  if (dot && (strcmp(dot, ".pooria") == 0 || strcmp(dot, ".por") == 0)) *dot = 0;
   ModuleInfo *mod = compile_unit(cs, src, key, display_buf, from_dir, NULL, 1);
   free(key);
   return mod;

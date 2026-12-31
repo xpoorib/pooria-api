@@ -8,10 +8,19 @@ def main():
         return 1
     libdir, out = sys.argv[1], sys.argv[2]
     entries = []
-    for fn in sorted(os.listdir(libdir)):
-        if not fn.endswith(".pooria"):
-            continue
-        name = fn[:-4]
+    files = sorted(os.listdir(libdir))
+    sources = {}
+    # Prefer the current suffix when both versions of a module exist, but
+    # retain legacy .por sources for existing toolchains and projects.
+    for fn in files:
+        if fn.endswith(".pooria"):
+            sources[fn[:-7]] = fn
+    for fn in files:
+        if fn.endswith(".por"):
+            name = fn[:-4]
+            if name not in sources:
+                sources[name] = fn
+    for name, fn in sorted(sources.items()):
         with open(os.path.join(libdir, fn), "r", encoding="utf-8") as f:
             text = f.read()
         entries.append((name, text))

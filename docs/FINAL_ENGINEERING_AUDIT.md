@@ -145,17 +145,17 @@ source → lexer (327) → parser (816, error recovery ≤10 errors)
 Full status: `docs/GITHUB_LINGUIST_SUPPORT.md`. Summary:
 
 - **Grammar:** `vscode/syntaxes/pooria.tmLanguage.json` exists
-  (`source.pooriaia`, 14 patterns + 14 repository rules, all 31 spec
+  (`source.pooria`, 14 patterns + 14 repository rules, all 31 spec
   keywords, comments/strings/numbers, 29 grammar tests). F-5 gap fixed.
-- **Extension conflict:** `.pooria` is **already registered to Portugol**
-  in upstream `languages.yml` (language_id 832391833). Shared
-  extensions are permitted but require ≥2 samples per language plus a
-  disambiguation heuristic.
+- **Extension conflict:** Portugol remains registered for **`.por`**
+  in upstream `languages.yml` (language_id 832391833). POORIA's migrated
+  sources use `.pooria`, so the former `.por` collision is removed.
 - **Hard blocker:** Linguist's published usage requirement is **≥2000
-  indexed `.pooria` files in the last year (excluding forks)** for
-  multi-occurrence extensions. POORIA currently has **26 `.pooria` files
-  in one repository** (plus its own forks, which are excluded by
-  policy). Upstream explicitly closes PRs for very new/hobby languages.
+  indexed files for the extension in the last year (excluding forks)**.
+  POORIA currently has **26 `.pooria` files in one repository** (plus its
+  own forks, which are excluded by policy). The former `.por` usage audit
+  must be rerun for `.pooria` before submission. Upstream explicitly
+  closes PRs for very new/hobby languages.
 - **Disposition:** contribution package prepared (entry draft, sample
   plan, grammar); **upstream PR deliberately NOT opened** — it would be
   closed per policy. No artificial usage will be manufactured. Track in

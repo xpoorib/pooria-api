@@ -221,12 +221,13 @@ static void usage(FILE *out) {
     "  por build <file.pooria> [-o out.pbc]\n"
     "                           compile to a .pbc bytecode file\n"
     "  por check <file.pooria>     parse, analyze and verify without running\n"
-    "  por test [paths...]      run *_test.pooria programs (see --help)\n"
+    "  por test [paths...]      run *_test.pooria or *_test.por programs\n"
     "  por fmt [--check] <path> format source in place (comments kept)\n"
-    "  por dis <file>           disassemble a .pooria or .pbc file\n"
+    "  por dis <file>           disassemble .pooria, legacy .por, or .pbc\n"
     "  por repl                 start the interactive REPL\n"
-    "  por <file.pooria>           shorthand for 'por run'\n"
+    "  por <file.pooria>        shorthand for 'por run'\n"
     "  por version              print the version\n"
+    "  source files: .pooria (current) and .por (legacy compatibility)\n"
     "\n"
     "package manager:\n"
     "  por init [directory]     create a new project\n"
@@ -296,7 +297,8 @@ int main(int argc, char **argv) {
     if (!out) {
       snprintf(buf, sizeof buf, "%s", argv[2]);
       char *dot = strrchr(buf, '.');
-      if (dot && strcmp(dot, ".pooria") == 0) strcpy(dot, ".pbc");
+      if (dot && (strcmp(dot, ".pooria") == 0 || strcmp(dot, ".por") == 0))
+        strcpy(dot, ".pbc");
       else strncat(buf, ".pbc", sizeof buf - strlen(buf) - 1);
       out = buf;
     }

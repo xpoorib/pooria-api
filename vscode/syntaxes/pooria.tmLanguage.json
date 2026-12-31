@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "POORIA",
-  "scopeName": "source.pooriaia",
+  "scopeName": "source.pooria",
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },
@@ -21,18 +21,18 @@
   "repository": {
     "comments": {
       "match": "#.*$",
-      "name": "comment.line.number-sign.pooriaia"
+      "name": "comment.line.number-sign.pooria"
     },
     "strings": {
-      "name": "string.quoted.double.pooriaia",
+      "name": "string.quoted.double.pooria",
       "begin": "\"",
       "end": "\"",
-      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.pooriaia" } },
-      "endCaptures": { "0": { "name": "punctuation.definition.string.end.pooriaia" } },
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.pooria" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.pooria" } },
       "patterns": [
         {
           "match": "\\\\(n|t|r|\\\\|\")",
-          "name": "constant.character.escape.pooriaia"
+          "name": "constant.character.escape.pooria"
         }
       ]
     },
@@ -40,41 +40,41 @@
       "patterns": [
         {
           "match": "\\b0[xX][0-9a-fA-F]([0-9a-fA-F_]*[0-9a-fA-F])?\\b",
-          "name": "constant.numeric.hex.pooriaia"
+          "name": "constant.numeric.hex.pooria"
         },
         {
           "match": "\\b\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d[\\d_]*)?\\b",
-          "name": "constant.numeric.decimal.pooriaia"
+          "name": "constant.numeric.decimal.pooria"
         }
       ]
     },
     "decl-functions": {
       "match": "\\b(function|native)\\s+([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
-        "1": { "name": "keyword.declaration.pooriaia" },
-        "2": { "name": "entity.name.function.pooriaia" }
+        "1": { "name": "keyword.declaration.pooria" },
+        "2": { "name": "entity.name.function.pooria" }
       }
     },
     "decl-types": {
       "match": "\\b(type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
-        "1": { "name": "keyword.declaration.pooriaia" },
-        "2": { "name": "entity.name.type.pooriaia" }
+        "1": { "name": "keyword.declaration.pooria" },
+        "2": { "name": "entity.name.type.pooria" }
       }
     },
     "keywords": {
       "patterns": [
         {
           "match": "\\b(use|type|function|native|as|let|fix|be|set|to)\\b",
-          "name": "keyword.declaration.pooriaia"
+          "name": "keyword.declaration.pooria"
         },
         {
           "match": "\\b(if|then|else|while|do|for|in|from|by|return|break|continue|raise|attempt|rescue|end)\\b",
-          "name": "keyword.control.pooriaia"
+          "name": "keyword.control.pooria"
         },
         {
           "match": "\\b(and|or|not)\\b",
-          "name": "keyword.operator.logical.pooriaia"
+          "name": "keyword.operator.logical.pooria"
         }
       ]
     },
@@ -82,53 +82,53 @@
       "patterns": [
         {
           "match": "\\b(true|false)\\b",
-          "name": "constant.language.boolean.pooriaia"
+          "name": "constant.language.boolean.pooria"
         },
         {
           "match": "\\bnil\\b",
-          "name": "constant.language.nil.pooriaia"
+          "name": "constant.language.nil.pooria"
         }
       ]
     },
     "builtin-types": {
       "match": "\\b(Int|Num|Bool|Text|Void|Nil|Any|Func|Error|List|Map)\\b",
-      "name": "storage.type.pooriaia"
+      "name": "storage.type.pooria"
     },
     "prelude-functions": {
       "match": "\\b(print|input|len|type_of|to_text|to_int|to_num|assert)\\b(?=\\s*\\()",
-      "name": "support.function.pooriaia"
+      "name": "support.function.pooria"
     },
     "function-calls": {
       "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
-      "name": "variable.function.pooriaia"
+      "name": "variable.function.pooria"
     },
     "invalid-assign": {
       "match": "(?<=[A-Za-z0-9_\\)\\]\\}])\\s*=\\s*(?!=)",
-      "name": "invalid.illegal.pooriaia"
+      "name": "invalid.illegal.pooria"
     },
     "operators": {
       "patterns": [
         {
           "match": "==|!=|<=|>=|<|>",
-          "name": "keyword.operator.comparison.pooriaia"
+          "name": "keyword.operator.comparison.pooria"
         },
         {
           "match": "[+\\-*/%]",
-          "name": "keyword.operator.arithmetic.pooriaia"
+          "name": "keyword.operator.arithmetic.pooria"
         },
         {
           "match": "[,\\:\\(\\)\\[\\]\\{\\}]",
-          "name": "punctuation.pooriaia"
+          "name": "punctuation.pooria"
         }
       ]
     },
     "accessor": {
       "match": "(?<=\\w)\\.(?=\\w)",
-      "name": "punctuation.accessor.pooriaia"
+      "name": "punctuation.accessor.pooria"
     },
     "terminator": {
       "match": "(?<=[A-Za-z0-9_\\)\\]\\}\"])\\.(?=\\s|$)",
-      "name": "punctuation.terminator.pooriaia"
+      "name": "punctuation.terminator.pooria"
     }
   }
 }

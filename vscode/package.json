@@ -51,7 +51,7 @@
     "grammars": [
       {
         "language": "pooria",
-        "scopeName": "source.pooriaia",
+        "scopeName": "source.pooria",
         "path": "./syntaxes/pooria.tmLanguage.json"
       }
     ],

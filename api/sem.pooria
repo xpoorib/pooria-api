@@ -71,6 +71,90 @@ end
 
 # ---- request builders ------------------------------------------------------
 
+# Validate the optional v2 fields before they reach the native document
+# store. The native API is deliberately small, so malformed client input
+# is rejected here rather than being coerced or silently discarded.
+function validate_documents(data as Map[Any, Any]) as Text
+  if not Collections.has(data, "documents") then
+    return "".
+  end
+  let value as Any be data["documents"].
+  if type_of(value) != "List" then
+    return "documents must be a list".
+  end
+  let docs as List[Any] be value.
+  if len(docs) > 128 then
+    return "documents must contain at most 128 entries".
+  end
+  for d in docs do
+    if type_of(d) != "Map" then
+      return "each document must be an object".
+    end
+    let dm as Map[Any, Any] be d.
+    if not Collections.has(dm, "uri") then
+      return "document uri is required".
+    end
+    if type_of(dm["uri"]) != "Text" then
+      return "document uri must be text".
+    end
+    if Strings.length(to_text(dm["uri"])) == 0 then
+      return "document uri must not be empty".
+    end
+    if not Collections.has(dm, "text") then
+      return "document text is required".
+    end
+    if type_of(dm["text"]) != "Text" then
+      return "document text must be text".
+    end
+    if Collections.has(dm, "version") then
+      if type_of(dm["version"]) != "Int" then
+        return "document version must be an integer".
+      end
+    end
+  end
+  return "".
+end
+
+function validate_v2(data as Map[Any, Any]) as Text
+  if Collections.has(data, "uri") then
+    if type_of(data["uri"]) != "Text" then
+      return "uri must be text".
+    end
+    if Strings.length(to_text(data["uri"])) == 0 then
+      return "uri must not be empty".
+    end
+  end
+  if Collections.has(data, "root") then
+    if type_of(data["root"]) != "Text" then
+      return "root must be text".
+    end
+  end
+  return validate_documents(data).
+end
+
+function validate_sync(data as Map[Any, Any]) as Text
+  let msg be validate_v2(data).
+  if Strings.length(msg) > 0 then
+    return msg.
+  end
+  if Collections.has(data, "remove") then
+    let value as Any be data["remove"].
+    if type_of(value) != "List" then
+      return "remove must be a list of document uris".
+    end
+    let uris as List[Any] be value.
+    for uri in uris do
+      if type_of(uri) != "Text" then
+        return "remove entries must be text uris".
+      end
+      if Strings.length(to_text(uri)) == 0 then
+        return "remove entries must not be empty".
+      end
+    end
+  end
+  return "".
+end
+
 # v1 body: {source, line, col} (+ new_name for rename); v2 adds
 # {uri, root, documents}. The entry text is always `source` (v1 rule);
 # `documents` carries any extra synced files {uri, text, version}.
@@ -83,14 +167,19 @@ function pos_req(data as Map[Any, Any], op as Text) as Map[Any, Any]
     set req["root"] to to_text(data["root"]).
   end
   if Collections.has(data, "line") then
-    set req["line"] to data["line"].
+    set req["line"] to to_int(to_text(data["line"])).
   end
   if Collections.has(data, "col") then
-    set req["col"] to data["col"].
+    set req["col"] to to_int(to_text(data["col"])).
   end
   if Collections.has(data, "new_name") then
     set req["new_name"] to to_text(data["new_name"]).
   end
+  # The entry text is authoritative (v1).  Keep its version only when a
+  # matching v2 document entry supplies one; an omitted version means
+  # "preserve the synced version" in the native store (new documents use 0).
+  let entry as Map[Any, Any] be {"uri": to_text(req["uri"]),
+                                 "text": to_text(data["source"])}.
   let docs be [].
   if Collections.has(data, "documents") then
     let ds as List[Any] be data["documents"].
@@ -100,14 +189,13 @@ function pos_req(data as Map[Any, Any], op as Text) as Map[Any, Any]
                                    "text": to_text(dm["text"])}.
       if Collections.has(dm, "version") then
         set ent["version"] to dm["version"].
+        if to_text(dm["uri"]) == to_text(req["uri"]) then
+          set entry["version"] to dm["version"].
+        end
       end
       Collections.push(docs, ent).
     end
   end
-  # the entry document: v1 `source` is authoritative
-  let entry as Map[Any, Any] be {"uri": to_text(req["uri"]),
-                                 "text": to_text(data["source"]),
-                                 "version": 0}.
   let out_docs be [entry].
   for d in docs do
     let dm as Map[Any, Any] be d.

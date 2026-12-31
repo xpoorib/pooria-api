@@ -20,7 +20,7 @@ int sdk_clean(int argc, char **argv);    /* remove build outputs (.pbc, dist) */
 int sdk_lint(int argc, char **argv);     /* static source checks */
 
 /* Resolve the entry file for the current project: explicit path, else the
- * manifest `main`, else src/main.pooria / src/main.pooria / main.pooria.
+ * manifest `main`, else src/main.pooria / src/main.por / main.pooria / main.por.
  * Returns a malloc'd path or NULL (writes a message into err). */
 char *sdk_resolve_entry(const char *explicit_path, char *err, size_t errsz);
 

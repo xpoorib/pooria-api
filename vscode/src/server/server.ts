@@ -1048,7 +1048,8 @@ function importInsertPosition(a: Analysis): Position {
 
 function importPathBetween(fromFile: string, toFile: string): string {
   let rel = path.relative(path.dirname(fromFile), toFile).replace(/\\/g, '/');
-  if (rel.endsWith('.pooria')) rel = rel.slice(0, -4);
+  if (rel.endsWith('.pooria')) rel = rel.slice(0, -'.pooria'.length);
+  else if (rel.endsWith('.por')) rel = rel.slice(0, -'.por'.length);
   return rel;
 }
 

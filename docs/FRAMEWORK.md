@@ -45,7 +45,7 @@ App.post(app, "/api/signup", function(ctx as Map[Any, Any]) as Any
   return Web.json(201, {"id": id}).
 end).
 
-App.run_app(app).   # binds cfg.host:cfg.pooriat and serves until stopped
+App.run_app(app).   # binds cfg.host:cfg.port and serves until stopped
 ```
 
 ## Lifecycle
@@ -71,7 +71,7 @@ App.run_app(app).   # binds cfg.host:cfg.pooriat and serves until stopped
    `{status, headers, body}`. `App.app_close(app)` closes the server and
    database.
 
-`app.config.pooriat` / `app.config.host` are read by `run_app`. When `port`
+`app.config.port` / `app.config.host` are read by `run_app`. When `port`
 is 0 the OS picks an ephemeral port; `App.app_port(app)` returns it after
 `App.start_app(app)`.
 

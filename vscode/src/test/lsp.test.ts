@@ -465,6 +465,9 @@ describe('language server (LSP integration)', function () {
     const actions = res.result as any[];
     const add = actions.find((a) => a.title.includes('use "helpers"'));
     assert.ok(add, `actions: ${JSON.stringify(actions.map((a) => a.title))}`);
+    const edits = add.edit.changes[uri];
+    assert.ok(edits.some((e: any) => e.newText === 'use "helpers".\n'),
+      `quickfix must use the extensionless module path: ${JSON.stringify(edits)}`);
     // the fixed program must compile
     const fixed = 'use "helpers".\n' + text;
     const tmp = path.join(os.tmpdir(), `wqf-${process.pid}.pooria`);
